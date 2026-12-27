@@ -20,3 +20,11 @@
 - [`docs/04-building-workflow.md`](docs/04-building-workflow.md)：單棟建築 L0–L3 流程、品質關卡、風格轉換預留
 
 NLSC 圖層清單：`data/catalog/nlsc_wmts_layers.csv`（由 `scripts/nlsc_wmts_catalog.py` 產生）。
+
+## 授權
+
+| 範圍 | 授權 |
+|---|---|
+| 程式碼（`scripts/` 及其他程式檔） | [MIT](LICENSE) |
+| 文件（`README.md`、`docs/`） | [CC BY 4.0](LICENSE-DOCS.txt)，請標示作者 hsiliang |
+| 第三方資料（OSM、政府開放資料、圖磚等） | **不在上述授權內**，各依其原授權，見 [`ATTRIBUTION.md`](ATTRIBUTION.md) |
