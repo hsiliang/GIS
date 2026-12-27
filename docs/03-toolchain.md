@@ -27,8 +27,8 @@
 ## 3. Mac M4 的已知限制
 
 - **Unreal on Mac：** Epic 官方頁面列出，M2 以上的 Nanite 與 Virtual Shadow Maps 為 beta，硬體光追為實驗性；建議 M3、32 GB 以上。實際專案要在本機測試。
-- **Cesium for Unreal on Mac：** UE 5.5、5.6 有支援，但 2025 年 UE 5.6 曾出現 Mac 安裝錯誤，之後修復。官方相容表**待查**。
-- **Blender：** Cycles 支援 Metal，M4 可用。搜尋結果提到 Blender 5.3 新增高斯潑濺匯入，但發行日期兩個來源互相矛盾，**請以官方發行說明為準**。
+- **Cesium for Unreal on Mac：** 2025 年 UE 5.6 曾出現 Mac 安裝錯誤，之後修復。Opus 審閱的搜尋指出：2026 年 8 月起 Cesium 移除 UE 5.5 支援，需 5.6 以上，2.28.0 加入 UE 5.8；macOS 現況**待查**。
+- **Blender：** Cycles 支援 Metal，M4 可用。Blender 5.3 於 2026-11-10 發行，可匯入高斯潑濺，最低 macOS 13（Opus 審閱讀官方開發文件）。
 - **Wan 影片模型在 Mac：** 14B 模型記憶體需求大；有人回報 M1 Max 64 GB 跑 33 幀（832×480）要 1 小時 22 分；ComfyUI 有未解決的 Apple Silicon MPS 輸出損壞回報。**風格轉換較適合租雲端 GPU，或先用短片段低解析度試。**
 
 ## 4. 為何不用 Google 3D Tiles 當建模來源
@@ -53,7 +53,7 @@
 |---|---|---|
 | 費用 | 免費開源 | 基礎版免費（只有無貼圖的建物量體），進階（Premium）版付費，含貼圖與 UV |
 | 功能 | 匯入 DEM/DSM、疊正射影像、取 OSM 建物並擠出、可讓建物吃地形高度 | 建物、地形、影像疊圖；基礎版可把建物放在地形上 |
-| Blender 5.x 相容 | 有 GitHub 回報（#1004）：Blender 5.0 的快取資料夾設定壞掉，社群提供修補檔，是否已合併**待驗證** | Premium 文件寫需要 Blender 4.5 以上；GitHub 有回報（#707）Blender 5.1 匯入失敗，結果**待驗證** |
+| Blender 5.x 相容 | GitHub #1004：Blender 5.0 的快取資料夾設定壞掉，Opus 審閱以 API 查到仍為 open，最後推送 2025-12-20 | Premium 文件寫需要 Blender 4.5 以上；GitHub #707（Blender 5.1 匯入失敗）已於 2026-03-25 關閉，但不代表 Blender 5.3 可用，**待實測** |
 | 對本專案的用途 | 步驟「取輪廓、取地形、對位」很適合，**不取代**我們的 L0–L3 流程 | 同左；貼圖與 UV 是付費功能，而我們的貼圖打算自製 |
 | 注意 | 搜尋結果中的 blendergis.com 不是官方站，其「已驗證」說法沒有公開測試表；請從 GitHub 官方倉庫取得 | 搜尋結果有盜版／破解站，**不要下載**，有惡意軟體風險 |
 

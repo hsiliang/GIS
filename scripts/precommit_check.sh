@@ -1,0 +1,14 @@
+#!/bin/sh
+# Block staged files that are too large or look like local-only/secret files.
+MAX=$((5*1024*1024))
+bad=0
+for f in $(git diff --cached --name-only --diff-filter=AM); do
+  [ -f "$f" ] || continue
+  size=$(wc -c < "$f")
+  if [ "$size" -gt "$MAX" ]; then echo "BLOCKED (>5MB): $f"; bad=1; fi
+  case "$f" in
+    *.mp4|*.mov|*.mkv|*.avi|*.heic|*.HEIC|*.dng|*.cr2|*.cr3|*.nef|*.arw|.env|*.pem|*.key|reference-google/*|building-drawings/*|street-photos-raw/*)
+      echo "BLOCKED (local-only pattern): $f"; bad=1;;
+  esac
+done
+exit $bad

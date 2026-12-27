@@ -60,3 +60,36 @@ node_modules/
 
 # --- Google reference captures (licence: do not redistribute) ---
 reference-google/
+
+# --- Building drawings / certified copies (privacy, copyright unclear) ---
+building-drawings/
+
+# --- Images: street photos (HEIC/JPG) stay local; only whitelisted dirs are synced ---
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.heic
+*.heif
+*.HEIC
+*.HEIF
+!docs/images/**
+!data/derived/web/**
+
+# --- Large geodata / 3D exchange / archives ---
+*.tif
+*.tiff
+*.zip
+*.insv
+*.asc
+*.grd
+*.obj
+*.glb
+*.gltf
+
+# --- More secret filenames ---
+service-account*.json
+client_secret*.json
+.envrc
+id_rsa*
+id_ed25519*

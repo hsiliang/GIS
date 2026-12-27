@@ -5,6 +5,8 @@ Usage: python3 -I scripts/nlsc_wmts_catalog.py [out.csv]
 Default output: data/catalog/nlsc_wmts_layers.csv
 """
 import csv
+import datetime
+import os
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -30,13 +32,13 @@ for lyr in root.iter("{%s}Layer" % NS["w"]):
             "title": title,
             "formats": fmts,
             "tile_matrix_sets": tms,
+            "retrieved": datetime.date.today().isoformat(),
             "tile_url": f"https://wmts.nlsc.gov.tw/wmts/{ident}/default/GoogleMapsCompatible/{{z}}/{{y}}/{{x}}",
         }
     )
 
-import os
-
-os.makedirs(os.path.dirname(out), exist_ok=True)
+if os.path.dirname(out):
+    os.makedirs(os.path.dirname(out), exist_ok=True)
 with open(out, "w", newline="", encoding="utf-8") as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0]))
     w.writeheader()
