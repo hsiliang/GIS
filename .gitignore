@@ -93,3 +93,7 @@ client_secret*.json
 .envrc
 id_rsa*
 id_ed25519*
+
+# --- Local-only: old project archive, private pilot centre (home address) ---
+old-q-map/
+local/

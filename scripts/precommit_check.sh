@@ -7,7 +7,7 @@ for f in $(git diff --cached --name-only --diff-filter=AM); do
   size=$(wc -c < "$f")
   if [ "$size" -gt "$MAX" ]; then echo "BLOCKED (>5MB): $f"; bad=1; fi
   case "$f" in
-    *.mp4|*.mov|*.mkv|*.avi|*.heic|*.HEIC|*.dng|*.cr2|*.cr3|*.nef|*.arw|.env|*.pem|*.key|reference-google/*|building-drawings/*|street-photos-raw/*)
+    *.mp4|*.mov|*.mkv|*.avi|*.heic|*.HEIC|*.dng|*.cr2|*.cr3|*.nef|*.arw|.env|*.pem|*.key|reference-google/*|building-drawings/*|old-q-map/*|local/*|street-photos-raw/*)
       echo "BLOCKED (local-only pattern): $f"; bad=1;;
   esac
 done
