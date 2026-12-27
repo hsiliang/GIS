@@ -33,6 +33,13 @@ credentials*.json
 *.token
 
 # --- Large generated GIS data (regenerate locally) ---
+*.las
+*.laz
+*.blend1
+renders/
+cache/
+data/cache/
+data/derived/large/
 *.gdb/
 *.mbtiles
 *.pmtiles

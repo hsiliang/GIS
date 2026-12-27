@@ -7,3 +7,15 @@
 - 程式碼、文件、小型資料、網頁尺寸的衍生圖片會同步到 GitHub。
 - 超大型影片與街拍原圖只保留在本地，已由 `.gitignore` 排除。
 - 金鑰、token、`.env` 等敏感資訊不得提交。
+
+## 專案目的
+
+把真實世界（台灣優先，尤其台北市、新北市）轉成 3D 模型，搭配影像渲染，做出可模擬四季、日月星辰、淹水等情境的虛擬沙盤，並可用於遊戲場景、影片製作與風格轉換。
+
+## 文件
+
+- [`docs/01-charter-and-pipeline.md`](docs/01-charter-and-pipeline.md)：章程、流程、目錄架構
+- [`docs/02-data-sources.md`](docs/02-data-sources.md)：資料來源、NLSC 圖層、交叉驗證規則
+- [`docs/03-toolchain.md`](docs/03-toolchain.md)：工具鏈、MCP、Mac 限制
+
+NLSC 圖層清單：`data/catalog/nlsc_wmts_layers.csv`（由 `scripts/nlsc_wmts_catalog.py` 產生）。
