@@ -57,3 +57,6 @@ node_modules/
 .vscode/
 .idea/
 .DS_Store
+
+# --- Google reference captures (licence: do not redistribute) ---
+reference-google/

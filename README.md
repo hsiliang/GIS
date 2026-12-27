@@ -16,6 +16,7 @@
 
 - [`docs/01-charter-and-pipeline.md`](docs/01-charter-and-pipeline.md)：章程、流程、目錄架構
 - [`docs/02-data-sources.md`](docs/02-data-sources.md)：資料來源、NLSC 圖層、交叉驗證規則
-- [`docs/03-toolchain.md`](docs/03-toolchain.md)：工具鏈、MCP、Mac 限制
+- [`docs/03-toolchain.md`](docs/03-toolchain.md)：工具鏈、MCP、Mac 限制、工具評估
+- [`docs/04-building-workflow.md`](docs/04-building-workflow.md)：單棟建築 L0–L3 流程、品質關卡、風格轉換預留
 
 NLSC 圖層清單：`data/catalog/nlsc_wmts_layers.csv`（由 `scripts/nlsc_wmts_catalog.py` 產生）。
