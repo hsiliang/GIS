@@ -503,7 +503,7 @@ class Holdout(unittest.TestCase):
     def test_only_the_scoring_code_knows_the_holdout_set(self):
         """Plan A.3: modelling code must not read the check values."""
         users = {p.name for p in (ROOT / "scripts/pilot").rglob("*.py") if "holdout" in p.read_text(encoding="utf-8")}
-        self.assertEqual(users, {"score.py", "metrics.py"})
+        self.assertEqual(users, {"score.py", "metrics.py", "holdout.py"})  # holdout.py makes the set (T12)
 
 
 class Media(TempCase):

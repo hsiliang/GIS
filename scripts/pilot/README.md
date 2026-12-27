@@ -7,6 +7,11 @@
 ```sh
 .venv/bin/python scripts/pilot/run.py init             # 建資料夾與狀態庫，驗證設定檔
 .venv/bin/python scripts/pilot/run.py fetch            # 下載 OSM、DEM、電桿、建照；做完的自動跳過
+.venv/bin/python scripts/pilot/run.py tiles            # 低速下載 NLSC 圖磚（可中斷續跑，只存本機）
+.venv/bin/python scripts/pilot/layers.py labels        # 讀電子地圖上的門牌（macOS 內建文字辨識）
+.venv/bin/python scripts/pilot/layers.py build         # 建物、路面、地面高程圖層 -> data/local/p1/layers/current
+.venv/bin/python scripts/pilot/holdout.py crops        # 裁出不含任何向量的正射影像，供獨立判讀
+.venv/bin/python scripts/pilot/holdout.py collect 判讀.json --second 複測.json   # 凍結檢核集
 .venv/bin/python scripts/pilot/run.py status           # 列出工作，更新 state/HANDOFF.md
 .venv/bin/python scripts/pilot/score.py verify-baseline   # 重現舊專案基準值
 .venv/bin/python scripts/pilot/score.py convert-old       # 舊資料轉成共用格式（只讀 JSON）
@@ -25,7 +30,7 @@
 | 檔案 | 內容 | 結構 |
 |---|---|---|
 | `pilot_center.json` | 中心點與半徑 | `schemas/center` |
-| `pilot_local.json` | 舊專案資料夾、基準值、行政區 | `schemas/local_settings` |
+| `pilot_local.json` | 舊專案資料夾、基準值、行政區、區域圖層代碼（`tile_layers`） | `schemas/local_settings` |
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
 
@@ -50,3 +55,23 @@
 | 兩棟之間有道路 | 間隙內有道路中心線，或道路面占間隙一半以上 |
 | 對側路緣 | 由外牆垂直向外找第一條道路的遠側；中間隔著別棟就不延伸 |
 | 道路端點 | 下一路口與外側 30 m，取先到者 |
+
+## 圖層怎麼做出來（T11、T13、T14、T17）
+
+1. **圖磚：** 只抓 z19。z20 有圖，但只是把 z19 每個像素重複成 2×2（實測），沒有更多細節。請求以整個矩形的 z17 區塊為單位，一次一個連線。
+2. **分類：** 電子地圖無文字版提供清楚的邊界，有底色版分辨道路與其他空地；標籤、圖示與浮水印的像素由鄰近類別補上。
+3. **分棟：** 建物面沿 `BUILDX` 虛線切開。
+4. **向量化（`vector/coverage.py`）：** 不描像素邊。每段邊界只擬合一次，由兩側共用，所以鄰棟之間沒有縫隙或重疊。任何兩條邊界若會交叉，只還原交叉點附近的那一段。
+5. **對位（`vector/outlines.py`）：** 電子地圖較新但位置較粗，1/1000 圖位置較準但較舊。先消除兩圖的共同位移，再逐街廓整塊平移，最後逐邊移到 1/1000 圖的線上。對不到線的邊保留原位並標低信心。
+6. **樓層：** 1/1000 圖的樓層代號（如 `4R`）是固定點陣字，逐點比對，受損的字不猜。
+7. **高度：** 依序採用建照（門牌配對）、OSM、樓層換算（以全市建照的中位數）、相連建物的中位數、預設值。每棟都記錄用了哪一種；**沒有一種是實測**。
+8. **道路連通（`vector/roads.py`）：** 電子地圖在巷道中間常留缺口。以 OSM 中心線與「兩個相對的路端」找出缺口，依兩端的真實路寬補上並標為推估；補不了的列在 `extra/road_gaps.json` 等人判定。
+
+| 輸出（`layers/current/`） | 內容 |
+|---|---|
+| `buildings.geojson`、`road_surface.geojson` | 評分用的正式圖層，每個物件帶來源與信心 |
+| `extra/building_table.json` | 每棟高度的取得方式、範圍、輪廓貼合比例 |
+| `extra/building_parts.geojson` | 依樓層代號切開的量體（裙樓、塔樓、屋突） |
+| `extra/road_segments.json`、`road_gaps.json`、`road_fills.geojson` | 每段路的寬度與信心；補接紀錄；推估的路面 |
+| `extra/spot_heights.json` | 地面標高點，以及與地形不符者（橋面、堤防或誤讀） |
+| `../drawn_roads_only/` | 完全不用 OSM 補接的版本，供公平檢查連通 |

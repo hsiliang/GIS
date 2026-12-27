@@ -23,6 +23,40 @@
     "min_interval_s": 2.0
   },
 
+  # Task T11. Tiles stay under data/raw. Codes that would name the district are in local/pilot_local.json.
+  # Zoom 20 exists but only repeats each zoom-19 pixel 2x2 (measured), so zoom 19 (0.27 m) is the native limit.
+  # Whole blocks (one tile of block_zoom) of a full rectangle are fetched, one request at a time.
+  "tiles": {
+    "url": "https://wmts.nlsc.gov.tw/wmts/{layer}/default/GoogleMapsCompatible/{z}/{y}/{x}",
+    "licence": "unconfirmed: non-commercial use agreed according to the user, written reply not on file",
+    "attribution": "內政部國土測繪中心",
+    "min_interval_s": 0.6, "margin_m": 150, "block_zoom": 17,
+    "layers": {
+      "topo1k": {"zoom": 19},
+      "emap_plain": {"zoom": 19, "code": "EMAPX99"},
+      "building_split": {"zoom": 19, "code": "BUILDX"},
+      "emap_filled": {"zoom": 19, "code": "EMAP16"},
+      "ortho": {"zoom": 19, "code": "PHOTO2025"},
+      "emap_numbers": {"zoom": 19, "code": "EMAP6"}
+    }
+  },
+
+  # Tasks T13, T14, T17. "pixels" are zoom-19 map pixels of about 0.27 m.
+  "layers": {
+    "pixels": {
+      "fit_tol_px": 1.2, "split_tol_px": 2.0, "kerb_smooth_px": 1.8, "axis_deg": 2.0, "axis_off_px": 0.8,
+      "shift_search_px": 7, "block_shift_px": 6, "block_score": 0.3, "snap_px": 3.5, "wall_support": 0.62,
+      "kerb_support": 0.5, "snap_min_px": 5, "snap_split_px": 18, "min_edge_px": 2
+    },
+    "least_building_m2": 4, "main_part_share": 0.25, "main_part_m2": 150,
+    "floor_cover": 0.3, "same_building_support": 0.4, "measured_support": 0.7,
+    "label_reach_m": 6, "default_height_m": 3.5, "survey_year": "2020", "emap_date": "2026-11",
+    "roads": {
+      "gap_min_m": 1.0, "beside_m": 4.0, "facing_max_m": 35, "link_width_m": 5.5, "on_surface_tol_m": 0.5, "section_reach_m": 25, "widest_fill_m": 12, "overlap_m": 2.0,
+      "blocked_share": 0.3, "wall_clear_m": 0.1, "close_m": 0.3, "speck_m2": 4
+    }
+  },
+
   # Plan C.2.
   "area": {
     "fetch_margin_m": 400,

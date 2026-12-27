@@ -9,6 +9,8 @@
     "work_subdirs",
     "state",
     "network",
+    "tiles",
+    "layers",
     "area",
     "score",
     "requirements",
@@ -150,6 +152,274 @@
         "min_interval_s": {
           "type": "number",
           "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "tiles": {
+      "type": "object",
+      "required": [
+        "url",
+        "licence",
+        "attribution",
+        "min_interval_s",
+        "margin_m",
+        "block_zoom",
+        "layers"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "min_interval_s": {
+          "type": "number",
+          "minimum": 0.5
+        },
+        "margin_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "block_zoom": {
+          "type": "integer",
+          "minimum": 14,
+          "maximum": 17
+        },
+        "layers": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "zoom"
+            ],
+            "properties": {
+              "zoom": {
+                "type": "integer",
+                "minimum": 17,
+                "maximum": 19
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "layers": {
+      "type": "object",
+      "required": [
+        "least_building_m2",
+        "main_part_share",
+        "main_part_m2",
+        "floor_cover",
+        "same_building_support",
+        "measured_support",
+        "label_reach_m",
+        "default_height_m",
+        "survey_year",
+        "emap_date",
+        "pixels",
+        "roads"
+      ],
+      "properties": {
+        "least_building_m2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "main_part_share": {
+          "type": "number",
+          "minimum": 0
+        },
+        "main_part_m2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "floor_cover": {
+          "type": "number",
+          "minimum": 0
+        },
+        "same_building_support": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measured_support": {
+          "type": "number",
+          "minimum": 0
+        },
+        "label_reach_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "default_height_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "survey_year": {
+          "type": "string",
+          "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"
+        },
+        "emap_date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"
+        },
+        "pixels": {
+          "type": "object",
+          "required": [
+            "fit_tol_px",
+            "split_tol_px",
+            "kerb_smooth_px",
+            "axis_deg",
+            "axis_off_px",
+            "shift_search_px",
+            "block_shift_px",
+            "block_score",
+            "snap_px",
+            "wall_support",
+            "kerb_support",
+            "snap_min_px",
+            "snap_split_px",
+            "min_edge_px"
+          ],
+          "properties": {
+            "fit_tol_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "split_tol_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "kerb_smooth_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "axis_deg": {
+              "type": "number",
+              "minimum": 0
+            },
+            "axis_off_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "shift_search_px": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "block_shift_px": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "block_score": {
+              "type": "number",
+              "minimum": 0
+            },
+            "snap_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "wall_support": {
+              "type": "number",
+              "minimum": 0
+            },
+            "kerb_support": {
+              "type": "number",
+              "minimum": 0
+            },
+            "snap_min_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "snap_split_px": {
+              "type": "number",
+              "minimum": 0
+            },
+            "min_edge_px": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "roads": {
+          "type": "object",
+          "required": [
+            "gap_min_m",
+            "on_surface_tol_m",
+            "section_reach_m",
+            "widest_fill_m",
+            "overlap_m",
+            "blocked_share",
+            "wall_clear_m",
+            "close_m",
+            "speck_m2",
+            "beside_m",
+            "facing_max_m",
+            "link_width_m"
+          ],
+          "properties": {
+            "gap_min_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "on_surface_tol_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "section_reach_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "widest_fill_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "overlap_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "blocked_share": {
+              "type": "number",
+              "minimum": 0
+            },
+            "wall_clear_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "close_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "speck_m2": {
+              "type": "number",
+              "minimum": 0
+            },
+            "beside_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "facing_max_m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "link_width_m": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
