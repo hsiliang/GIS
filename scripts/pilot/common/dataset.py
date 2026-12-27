@@ -13,7 +13,8 @@ from .crs import CRS
 from .schema import SchemaError, load_schema, validate
 
 ID_FIELD = {"buildings": "building_id", "road_surface": "road_id", "poles": "pole_id", "wires": "wire_id",
-            "decks": "deck_id", "signs": "sign_id"}
+            "decks": "deck_id", "signs": "sign_id", "markings": "marking_id",
+            "road_links": "link_id"}
 
 
 def require_private(path, root):

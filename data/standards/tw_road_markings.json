@@ -1,0 +1,1071 @@
+{
+ "schema_version": 1,
+ "table": "road_markings",
+ "sources": [
+  {
+   "id": "K0040014",
+   "title": "道路交通標誌標線號誌設置規則",
+   "amended": "2026-03-11",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0040014",
+   "retrieved": "2026-12-27",
+   "licence": "法規不得為著作權之標的（著作權法第 9 條）"
+  },
+  {
+   "id": "D0070156",
+   "title": "市區道路及附屬工程設計標準",
+   "amended": "2021-08-11",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=D0070156",
+   "retrieved": "2026-12-27",
+   "licence": "法規不得為著作權之標的（著作權法第 9 條）"
+  },
+  {
+   "id": "GUIDE-111",
+   "title": "市區道路及附屬工程設計規範",
+   "amended": "2022-02-10",
+   "url": "https://myway.nlma.gov.tw/upload/sd/1644996298RIv8e-1.pdf",
+   "retrieved": "2026-12-27",
+   "licence": "內政部頒布；授權未確認，只摘錄數值",
+   "note": "官方已公告 2026-04-23 修正版，檔案無法自動取得；引用的數值尚未與新版逐條核對。"
+  }
+ ],
+ "markings": [
+  {
+   "code": "centre_dashed",
+   "title": "行車分向線",
+   "color": "yellow",
+   "pattern": "dashed",
+   "ref": "K0040014 §181",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §181"
+    },
+    "dash": {
+     "value": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §181"
+    },
+    "gap": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §181"
+    },
+    "min_road_width": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §181",
+     "note": "路面寬 6 m 以上應劃設，巷道得視需要；5 至 6 m 另有條件"
+    }
+   }
+  },
+  {
+   "code": "centre_double_solid",
+   "title": "分向限制線",
+   "color": "yellow",
+   "pattern": "double_solid",
+   "ref": "K0040014 §165",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §165"
+    },
+    "clear_between": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §165"
+    }
+   }
+  },
+  {
+   "code": "no_passing_one_side",
+   "title": "單向禁止超車線",
+   "color": "yellow",
+   "pattern": "solid_and_dashed",
+   "ref": "K0040014 §166",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "assumed",
+     "note": "實線與虛線線寬取同條雙向線之 10 cm"
+    },
+    "clear_between": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §166"
+    },
+    "dash": {
+     "value": 4.0,
+     "unit": "m",
+     "basis": "assumed",
+     "note": "取 §181 之線段"
+    },
+    "gap": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "assumed",
+     "note": "取 §181 之間距"
+    }
+   }
+  },
+  {
+   "code": "lane_dashed",
+   "title": "車道線",
+   "color": "white",
+   "pattern": "dashed",
+   "ref": "K0040014 §182",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §182"
+    },
+    "dash": {
+     "value": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §182"
+    },
+    "gap": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §182"
+    }
+   }
+  },
+  {
+   "code": "no_lane_change",
+   "title": "雙邊禁止變換車道線",
+   "color": "white",
+   "pattern": "double_solid",
+   "ref": "K0040014 §167",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §167",
+     "note": "線型尺寸同 §165"
+    },
+    "clear_between": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §167"
+    }
+   }
+  },
+  {
+   "code": "reversible_lane",
+   "title": "調撥車道線",
+   "color": "white",
+   "pattern": "double_dashed",
+   "ref": "K0040014 §158",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §158"
+    },
+    "dash": {
+     "value": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §158"
+    },
+    "gap": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §158"
+    },
+    "clear_between": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §158"
+    }
+   }
+  },
+  {
+   "code": "road_edge",
+   "title": "路面邊線",
+   "color": "white",
+   "pattern": "solid",
+   "ref": "K0040014 §183",
+   "params": {
+    "line_width": {
+     "value": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §183",
+     "note": "有禁停線、禁止臨停線或人行道的路段得免設"
+    }
+   }
+  },
+  {
+   "code": "fast_slow_divider",
+   "title": "快慢車道分隔線",
+   "color": "white",
+   "pattern": "solid",
+   "ref": "K0040014 §183-1",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §183-1"
+    }
+   }
+  },
+  {
+   "code": "no_parking",
+   "title": "禁止停車線",
+   "color": "yellow",
+   "pattern": "solid",
+   "ref": "K0040014 §168",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §168",
+     "note": "劃在緣石正面時，線寬等於緣石高度"
+    },
+    "from_edge": {
+     "value": 0.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §168",
+     "note": "僅無緣石時劃於路面"
+    }
+   }
+  },
+  {
+   "code": "no_stopping",
+   "title": "禁止臨時停車線",
+   "color": "red",
+   "pattern": "solid",
+   "ref": "K0040014 §169",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §169",
+     "note": "劃在緣石正面時，線寬等於緣石高度"
+    },
+    "from_edge": {
+     "value": 0.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §169",
+     "note": "僅無緣石時劃於路面"
+    }
+   }
+  },
+  {
+   "code": "stop_line",
+   "title": "停止線",
+   "color": "white",
+   "pattern": "solid",
+   "ref": "K0040014 §170",
+   "params": {
+    "line_width": {
+     "min": 0.3,
+     "max": 0.4,
+     "typical": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §170",
+     "note": "114-06-30 修正後新設或重繪者適用；typical 為本專案選值"
+    },
+    "to_crosswalk": {
+     "min": 2.0,
+     "max": 3.0,
+     "typical": 2.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §170",
+     "note": "受限時得調整，不得少於 1 m"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "crosswalk_ladder",
+   "title": "枕木紋行人穿越道線",
+   "color": "white",
+   "pattern": "bars_along_traffic",
+   "ref": "K0040014 §185",
+   "params": {
+    "bar_width": {
+     "value": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185"
+    },
+    "bar_gap": {
+     "min": 0.4,
+     "max": 0.8,
+     "typical": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185",
+     "note": "同一組間隔須一致"
+    },
+    "bar_length": {
+     "min": 2.0,
+     "max": 8.0,
+     "typical": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185",
+     "note": "typical 為本專案選值"
+    },
+    "from_cross_road_edge": {
+     "min": 3.0,
+     "max": 5.0,
+     "typical": 3.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185",
+     "note": "原則，得調整"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "crosswalk_zebra",
+   "title": "斑馬紋行人穿越道線",
+   "color": "white",
+   "pattern": "diagonal_bars",
+   "ref": "K0040014 §186",
+   "params": {
+    "border_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186"
+    },
+    "border_spacing": {
+     "min": 3.0,
+     "max": 8.0,
+     "typical": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186"
+    },
+    "bar_width": {
+     "value": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186"
+    },
+    "bar_gap": {
+     "value": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186"
+    },
+    "angle": {
+     "value": 45,
+     "unit": "deg",
+     "basis": "law",
+     "ref": "K0040014 §186",
+     "note": "依行車方向自左上向右下"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "crosswalk_diagonal",
+   "title": "對角線行人穿越道線",
+   "color": "white",
+   "pattern": "parallel_solid",
+   "ref": "K0040014 §185-1",
+   "params": {
+    "line_width": {
+     "value": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185-1"
+    },
+    "spacing": {
+     "min": 3.0,
+     "max": 5.0,
+     "typical": 3.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §185-1"
+    }
+   }
+  },
+  {
+   "code": "bicycle_crossing",
+   "title": "自行車穿越道線",
+   "color": "white",
+   "pattern": "parallel_solid",
+   "ref": "K0040014 §186-1",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186-1"
+    },
+    "spacing": {
+     "min": 1.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §186-1"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "yellow_box",
+   "title": "網狀線",
+   "color": "yellow",
+   "pattern": "grid_45",
+   "ref": "K0040014 §173",
+   "params": {
+    "border_width": {
+     "value": 0.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §173"
+    },
+    "inner_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §173"
+    },
+    "angle": {
+     "value": 45,
+     "unit": "deg",
+     "basis": "law",
+     "ref": "K0040014 §173"
+    },
+    "inner_spacing": {
+     "min": 1.0,
+     "max": 5.0,
+     "typical": 2.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §173",
+     "note": "typical 為本專案選值"
+    }
+   },
+   "note": "設有行車管制號誌的路口不予劃設（§173）；產生器據此擋下"
+  },
+  {
+   "code": "channelizing",
+   "title": "槽化線",
+   "color": "follows_adjacent",
+   "pattern": "hatch_45",
+   "ref": "K0040014 §171",
+   "params": {
+    "border_width": {
+     "value": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §171"
+    },
+    "hatch_width": {
+     "value": 0.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §171"
+    },
+    "hatch_gap": {
+     "value": 0.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §171"
+    },
+    "angle": {
+     "value": 45,
+     "unit": "deg",
+     "basis": "law",
+     "ref": "K0040014 §171"
+    }
+   }
+  },
+  {
+   "code": "yield_dashes",
+   "title": "讓路線之平行虛線",
+   "color": "white",
+   "pattern": "double_dashed",
+   "ref": "K0040014 §172",
+   "params": {
+    "line_width": {
+     "value": 0.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §172"
+    },
+    "dash": {
+     "value": 0.6,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §172"
+    },
+    "gap": {
+     "value": 0.4,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §172"
+    },
+    "clear_between": {
+     "value": 0.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §172"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "junction_guide",
+   "title": "路口行車導引線",
+   "color": "white",
+   "pattern": "dashed",
+   "ref": "K0040014 §189",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189"
+    },
+    "dash": {
+     "value": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189"
+    },
+    "gap": {
+     "value": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189"
+    }
+   }
+  },
+  {
+   "code": "merge_dashed",
+   "title": "穿越虛線",
+   "color": "white",
+   "pattern": "dashed",
+   "ref": "K0040014 §189-1",
+   "params": {
+    "line_width": {
+     "min": 0.15,
+     "max": 0.3,
+     "typical": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189-1"
+    },
+    "dash": {
+     "value": 1.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189-1"
+    },
+    "gap": {
+     "value": 2.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §189-1"
+    }
+   }
+  },
+  {
+   "code": "left_turn_bay",
+   "title": "左彎待轉區線",
+   "color": "white",
+   "pattern": "parallel_dashed",
+   "ref": "K0040014 §184",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §184"
+    },
+    "dash": {
+     "value": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §184"
+    },
+    "gap": {
+     "value": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §184"
+    }
+   }
+  },
+  {
+   "code": "scooter_turn_box",
+   "title": "機慢車左（右）轉待轉區線",
+   "color": "white",
+   "pattern": "rectangle",
+   "ref": "K0040014 §191",
+   "params": {
+    "line_width": {
+     "value": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §191"
+    },
+    "behind_crosswalk": {
+     "min": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §191",
+     "note": "距行人穿越道線至少"
+    }
+   }
+  },
+  {
+   "code": "scooter_stop_box",
+   "title": "機慢車停等區線",
+   "color": "white",
+   "pattern": "rectangle",
+   "ref": "K0040014 §174-2",
+   "params": {
+    "front_width": {
+     "value": 0.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174-2"
+    },
+    "side_width": {
+     "min": 0.1,
+     "max": 0.15,
+     "typical": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174-2"
+    },
+    "depth": {
+     "min": 2.5,
+     "max": 6.0,
+     "typical": 4.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174-2",
+     "note": "typical 為本專案選值"
+    },
+    "max_speed": {
+     "value": 60,
+     "unit": "km/h",
+     "basis": "law",
+     "ref": "K0040014 §174-2"
+    }
+   }
+  },
+  {
+   "code": "bus_lane_diamond",
+   "title": "車種專用車道菱形",
+   "color": "white",
+   "pattern": "diamond",
+   "ref": "K0040014 §174",
+   "params": {
+    "length": {
+     "value": 2.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174"
+    },
+    "width": {
+     "value": 1.0,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174"
+    },
+    "line_width": {
+     "value": 0.15,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174"
+    },
+    "spacing": {
+     "min": 30,
+     "max": 60,
+     "typical": 45,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §174"
+    }
+   }
+  },
+  {
+   "code": "speed_bars",
+   "title": "減速標線",
+   "color": "white",
+   "pattern": "transverse_bars",
+   "ref": "K0040014 §159",
+   "params": {
+    "bar_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §159"
+    },
+    "bar_gap": {
+     "value": 0.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §159"
+    },
+    "bars_per_group": {
+     "value": 6,
+     "unit": "count",
+     "basis": "law",
+     "ref": "K0040014 §159"
+    },
+    "thickness_max": {
+     "max": 0.006,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §159"
+    }
+   },
+   "across": true
+  },
+  {
+   "code": "parking_car",
+   "title": "小型車停放線",
+   "color": "white",
+   "pattern": "stall",
+   "ref": "K0040014 §190",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190"
+    },
+    "stall_length": {
+     "min": 5.0,
+     "max": 6.0,
+     "typical": 5.0,
+     "unit": "m",
+     "basis": "law_figure",
+     "ref": "K0040014 §190",
+     "note": "圖一為 5 m（兩格一組，組間 2 m），圖二為 6 m"
+    },
+    "stall_width": {
+     "min": 2.0,
+     "max": 2.5,
+     "typical": 2.0,
+     "unit": "m",
+     "basis": "law_figure",
+     "ref": "K0040014 §190"
+    }
+   }
+  },
+  {
+   "code": "parking_scooter",
+   "title": "機車停放線",
+   "color": "white",
+   "pattern": "stall",
+   "ref": "K0040014 §190",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190",
+     "note": "非車道上得用 5 cm"
+    },
+    "line_width_off_lane": {
+     "value": 0.05,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190"
+    },
+    "stall_width": {
+     "min": 0.8,
+     "typical": 1.0,
+     "unit": "m",
+     "basis": "guideline",
+     "ref": "GUIDE-111 §10.2.2",
+     "note": "最小值"
+    },
+    "stall_length": {
+     "min": 2.0,
+     "typical": 2.0,
+     "unit": "m",
+     "basis": "guideline",
+     "ref": "GUIDE-111 §10.2.2",
+     "note": "最小值"
+    }
+   }
+  },
+  {
+   "code": "parking_accessible",
+   "title": "身心障礙者專用停車位",
+   "color": "white",
+   "pattern": "stall",
+   "ref": "K0040014 §190",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190"
+    },
+    "stall_width": {
+     "min": 3.3,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190",
+     "note": "平行停車除外"
+    },
+    "stall_length": {
+     "value": 6.0,
+     "unit": "m",
+     "basis": "law_figure",
+     "ref": "K0040014 §190"
+    }
+   }
+  },
+  {
+   "code": "parking_coach",
+   "title": "路邊大型客車停放線",
+   "color": "white",
+   "pattern": "stall",
+   "ref": "K0040014 §190",
+   "params": {
+    "line_width": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §190"
+    },
+    "stall_length": {
+     "value": 12.0,
+     "unit": "m",
+     "basis": "law_figure",
+     "ref": "K0040014 §190"
+    },
+    "stall_width": {
+     "min": 3.0,
+     "max": 3.5,
+     "typical": 3.0,
+     "unit": "m",
+     "basis": "law_figure",
+     "ref": "K0040014 §190"
+    }
+   }
+  }
+ ],
+ "arrows": {
+  "straight": {
+   "length": {
+    "value": 5.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "width": {
+    "value": 0.9,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "head_length": {
+    "value": 2.6,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "shaft_width": {
+    "value": 0.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   }
+  },
+  "turn": {
+   "length": {
+    "value": 5.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "width": {
+    "value": 1.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "head_length": {
+    "value": 2.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "head_tip_to_back": {
+    "value": 0.75,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "head_width": {
+    "value": 0.65,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188",
+    "note": "箭頭尖端至箭背水平距離"
+   },
+   "shaft_width": {
+    "value": 0.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "radius_outer": {
+    "value": 2.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "radius_inner": {
+    "value": 1.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   }
+  },
+  "straight_and_turn": {
+   "length": {
+    "value": 5.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "width": {
+    "value": 1.65,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "head_length": {
+    "value": 2.3,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "straight_head_width": {
+    "value": 0.9,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "shaft_width": {
+    "value": 0.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "base_width": {
+    "value": 0.3,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   }
+  },
+  "left_and_right": {
+   "length": {
+    "value": 5.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "width": {
+    "value": 2.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "shaft_width": {
+    "value": 0.2,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   }
+  },
+  "all_directions": {
+   "length": {
+    "value": 5.0,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "width": {
+    "value": 2.3,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   },
+   "base_width": {
+    "value": 0.3,
+    "unit": "m",
+    "basis": "law_figure",
+    "ref": "K0040014 §188"
+   }
+  }
+ },
+ "colours": {
+  "white": {
+   "srgb": [
+    235,
+    235,
+    230
+   ],
+   "basis": "assumed"
+  },
+  "yellow": {
+   "srgb": [
+    236,
+    178,
+    26
+   ],
+   "basis": "assumed"
+  },
+  "red": {
+   "srgb": [
+    178,
+    34,
+    34
+   ],
+   "basis": "assumed"
+  }
+ },
+ "unverified": [
+  "「慢」「停」等標字的筆畫與尺寸只在附圖中，尚未讀取",
+  "機慢車待轉區、停等區的附圖尺寸尚未讀取",
+  "標線顏色的色度值不在條文中，srgb 為假設值",
+  "標線厚度除 §159、§185 外條文未規定"
+ ]
+}

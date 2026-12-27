@@ -19,6 +19,8 @@
 - [`docs/03-toolchain.md`](docs/03-toolchain.md)：工具鏈、MCP、Mac 限制、工具評估
 - [`docs/04-building-workflow.md`](docs/04-building-workflow.md)：單棟建築 L0–L3 流程、品質關卡、風格轉換預留
 - [`docs/05-pilot-plan.md`](docs/05-pilot-plan.md)：試點區重建計畫（比較方法、需求對照、資料與貼圖流程、任務清單）
+- [`docs/06-road-standards.md`](docs/06-road-standards.md)：道路標線、標誌、號誌、斷面的標準參數與依據
+- [`docs/07-video-route.md`](docs/07-video-route.md)：用自有影片重建與檢核的路線、實測結果
 - [`scripts/pilot/README.md`](scripts/pilot/README.md)：試點程式的用法（工作區、下載、評分、範圍、隱私檢查）
 
 NLSC 圖層清單：`data/catalog/nlsc_wmts_layers.csv`（由 `scripts/nlsc_wmts_catalog.py` 產生）。

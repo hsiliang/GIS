@@ -1,0 +1,250 @@
+{
+ "schema_version": 1,
+ "table": "traffic_signals",
+ "sources": [
+  {
+   "id": "K0040014",
+   "title": "道路交通標誌標線號誌設置規則",
+   "amended": "2026-03-11",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0040014",
+   "retrieved": "2026-12-27",
+   "licence": "法規不得為著作權之標的（著作權法第 9 條）"
+  }
+ ],
+ "heads": [
+  {
+   "code": "vehicle_3h",
+   "title": "行車管制號誌（橫排三色）",
+   "layout": "horizontal",
+   "lenses": [
+    "red_ball",
+    "yellow_ball",
+    "green_ball"
+   ],
+   "lens_shape": "circle",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "vehicle_3v",
+   "title": "行車管制號誌（縱排三色）",
+   "layout": "vertical",
+   "lenses": [
+    "red_ball",
+    "yellow_ball",
+    "green_ball"
+   ],
+   "lens_shape": "circle",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "vehicle_6h",
+   "title": "行車管制號誌（橫排，全部箭頭）",
+   "layout": "horizontal",
+   "lenses": [
+    "red_ball",
+    "yellow_ball",
+    "green_left",
+    "green_ball",
+    "green_straight",
+    "green_right"
+   ],
+   "lens_shape": "circle",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "vehicle_6v",
+   "title": "行車管制號誌（縱排，全部箭頭）",
+   "layout": "vertical",
+   "lenses": [
+    "red_ball",
+    "yellow_ball",
+    "green_ball",
+    "green_straight",
+    "green_left",
+    "green_right"
+   ],
+   "lens_shape": "circle",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "pedestrian_2v",
+   "title": "行人專用號誌",
+   "layout": "vertical",
+   "lenses": [
+    "red_standing",
+    "green_walking"
+   ],
+   "lens_shape": "square",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "lane_control",
+   "title": "車道管制號誌",
+   "layout": "horizontal",
+   "lenses": [
+    "red_cross",
+    "yellow_arrow",
+    "green_down"
+   ],
+   "lens_shape": "square",
+   "ref": "K0040014 §203"
+  },
+  {
+   "code": "flashing_1",
+   "title": "特種閃光號誌",
+   "layout": "single",
+   "lenses": [
+    "flashing"
+   ],
+   "lens_shape": "circle",
+   "housing": "black_white_45deg",
+   "ref": "K0040014 §202"
+  }
+ ],
+ "lens": {
+  "sizes": [
+   {
+    "value": 0.2,
+    "unit": "m",
+    "basis": "law",
+    "ref": "K0040014 §200"
+   },
+   {
+    "value": 0.25,
+    "unit": "m",
+    "basis": "law",
+    "ref": "K0040014 §200"
+   },
+   {
+    "value": 0.3,
+    "unit": "m",
+    "basis": "law",
+    "ref": "K0040014 §200"
+   }
+  ],
+  "arrow": {
+   "value": 0.3,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §204",
+   "note": "以 30 cm 為宜"
+  },
+  "typical": {
+   "value": 0.3,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "一般路口選用"
+  }
+ },
+ "housing": {
+  "color": {
+   "text": "dark_green",
+   "basis": "law",
+   "ref": "K0040014 §199",
+   "note": "連同罩簷；行人專用號誌亦適用一般規定"
+  },
+  "visor": {
+   "text": "tunnel",
+   "basis": "law",
+   "ref": "K0040014 §199"
+  },
+  "module": {
+   "value": 0.35,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "單一鏡面燈箱邊長，條文無規定，待影片核對"
+  },
+  "depth": {
+   "value": 0.2,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定"
+  }
+ },
+ "pole": {
+  "band": {
+   "value": 0.4,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §199",
+   "note": "黑白相間橫紋；鍍鋅者免漆"
+  }
+ },
+ "mounting": {
+  "post": {
+   "min": 2.4,
+   "max": 4.6,
+   "typical": 3.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §220",
+   "note": "柱立式，燈箱底部高出人行道地面"
+  },
+  "mast_arm": {
+   "min": 4.6,
+   "max": 5.6,
+   "typical": 5.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §220",
+   "note": "懸臂、門架、懸掛式，燈箱底部高出路面"
+  },
+  "pedestrian": {
+   "min": 2.1,
+   "max": 3.0,
+   "typical": 2.4,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §220",
+   "note": "燈箱底部高出設置地點地面"
+  },
+  "button": {
+   "min": 1.0,
+   "max": 1.4,
+   "typical": 1.2,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §220"
+  }
+ },
+ "layout": {
+  "far_left_min": {
+   "text": "at_least_one_far_left",
+   "basis": "law",
+   "ref": "K0040014 §221"
+  },
+  "far_from_stop_line": {
+   "min": 10.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §221",
+   "note": "遠端燈面距近端停止線"
+  }
+ },
+ "assumed_geometry": {
+  "post_diameter": {
+   "value": 0.2,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定，待影片核對"
+  },
+  "arm_length": {
+   "min": 3.0,
+   "max": 9.0,
+   "typical": 6.0,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定；以燈面落在所控車道上方為準，逐處由影片決定"
+  },
+  "arm_diameter": {
+   "value": 0.12,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定"
+  }
+ },
+ "unverified": [
+  "燈箱、桿徑、懸臂長度不在條文中，均為假設值",
+  "行車倒數計時器的尺寸在附圖中，尚未讀取"
+ ]
+}

@@ -64,6 +64,14 @@
         "signs": {
           "type": "string",
           "minLength": 1
+        },
+        "markings": {
+          "type": "string",
+          "minLength": 1
+        },
+        "road_links": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

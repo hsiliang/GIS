@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Readings from the official 3D viewer (local/official_heights.csv after reading; private)",
+  "description": "CSV header: building_id,height_m,read_on and optionally note. One line per reading, UTF-8.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["building_id", "height_m", "read_on"],
+    "additionalProperties": false,
+    "properties": {
+      "building_id": {"type": "string", "pattern": "^P[0-9]+-B[0-9]{5}$"},
+      "height_m": {"type": "number", "minimum": 2, "maximum": 520},
+      "read_on": {"type": "string", "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$"},
+      "note": {"type": "string"}
+    }
+  }
+}

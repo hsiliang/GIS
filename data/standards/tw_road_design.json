@@ -1,0 +1,319 @@
+{
+ "schema_version": 1,
+ "table": "road_design",
+ "sources": [
+  {
+   "id": "D0070156",
+   "title": "市區道路及附屬工程設計標準",
+   "amended": "2021-08-11",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=D0070156",
+   "retrieved": "2026-12-27",
+   "licence": "法規不得為著作權之標的（著作權法第 9 條）"
+  },
+  {
+   "id": "GUIDE-111",
+   "title": "市區道路及附屬工程設計規範",
+   "amended": "2022-02-10",
+   "url": "https://myway.nlma.gov.tw/upload/sd/1644996298RIv8e-1.pdf",
+   "retrieved": "2026-12-27",
+   "licence": "內政部頒布；授權未確認，只摘錄數值",
+   "note": "官方已公告 2026-04-23 修正版，檔案無法自動取得；引用的數值尚未與新版逐條核對。"
+  }
+ ],
+ "lane_width": {
+  "express": {
+   "min": 3.25,
+   "typical": 3.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "arterial": {
+   "min": 3.0,
+   "typical": 3.25,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "collector": {
+   "min": 3.0,
+   "typical": 3.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "service": {
+   "min": 2.8,
+   "typical": 3.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "turn": {
+   "min": 2.7,
+   "typical": 2.8,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §13",
+   "note": "規範 §4.2.6 為 2.8 m，與標準第 13 條的 2.7 m 不同"
+  },
+  "bus": {
+   "min": 3.0,
+   "typical": 3.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "scooter": {
+   "min": 1.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "slow": {
+   "min": 2.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11",
+   "note": "寬度不足者不得小於 1.5 m"
+  },
+  "bicycle": {
+   "min": 1.2,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §11"
+  },
+  "outermost_max": {
+   "max": 4.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §2.2.3"
+  }
+ },
+ "shoulder": {
+  "express_inner": {
+   "min": 0.25,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §2.4"
+  },
+  "express_outer": {
+   "min": 0.25,
+   "typical": 0.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §2.4"
+  },
+  "other": {
+   "min": 0.25,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §2.4"
+  }
+ },
+ "crossfall": {
+  "carriageway_max": {
+   "max": 4,
+   "unit": "%",
+   "basis": "law",
+   "ref": "D0070156 §10",
+   "note": "直線段"
+  },
+  "carriageway_normal": {
+   "min": 1.5,
+   "max": 2.0,
+   "typical": 2.0,
+   "unit": "%",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §3.4",
+   "note": "正常路拱表列 1.5% 與 2.0%"
+  },
+  "superelevation_max": {
+   "max": 8,
+   "unit": "%",
+   "basis": "law",
+   "ref": "D0070156 §10"
+  },
+  "sidewalk": {
+   "min": 0.5,
+   "max": 5,
+   "typical": 2,
+   "unit": "%",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §6.1、§6.2",
+   "note": "上限另見標準第 16 條；typical 為本專案選值"
+  }
+ },
+ "kerb": {
+  "sidewalk_height": {
+   "max": 0.15,
+   "typical": 0.15,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §16",
+   "note": "typical 為本專案選值"
+  },
+  "channelizing_height": {
+   "max": 0.2,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §16",
+   "note": "供車流導引者"
+  },
+  "mountable_height": {
+   "max": 0.1,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 表 15.1.1"
+  }
+ },
+ "sidewalk": {
+  "clear_width": {
+   "min": 1.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §16"
+  },
+  "clear_width_road_le_12m": {
+   "min": 1.2,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §16",
+   "note": "受限且經同意者 0.9 m"
+  },
+  "headroom": {
+   "min": 2.1,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §16"
+  },
+  "grade_max": {
+   "max": 12,
+   "unit": "%",
+   "basis": "law",
+   "ref": "D0070156 §16"
+  }
+ },
+ "ramp": {
+  "slope_max": {
+   "max": 8.33,
+   "unit": "%",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §14.2",
+   "note": "約 1:12"
+  },
+  "slope_max_rise_le_20cm": {
+   "max": 10,
+   "unit": "%",
+   "basis": "guideline",
+   "ref": "GUIDE-111 表 14.2.1"
+  },
+  "width": {
+   "min": 1.2,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §14.2",
+   "note": "不含側坡，宜大於"
+  },
+  "accessible_slope_max": {
+   "max": 8.33,
+   "unit": "%",
+   "basis": "law",
+   "ref": "D0070156 §20",
+   "note": "1:12"
+  },
+  "accessible_width": {
+   "min": 0.9,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §20"
+  }
+ },
+ "grade_separation": {
+  "clear_height": {
+   "min": 4.6,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §14"
+  },
+  "viaduct_to_building": {
+   "min": 4.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §14"
+  },
+  "ramp_to_building": {
+   "min": 3.0,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §14"
+  }
+ },
+ "median": {
+  "width": {
+   "min": 0.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §15.2.3"
+  },
+  "refuge_width": {
+   "min": 1.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 §15.2.5",
+   "note": "宜大於"
+  }
+ },
+ "footbridge": {
+  "width": {
+   "min": 1.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §17"
+  },
+  "headroom": {
+   "min": 2.1,
+   "unit": "m",
+   "basis": "law",
+   "ref": "D0070156 §17"
+  },
+  "ramp_grade_max": {
+   "max": 12,
+   "unit": "%",
+   "basis": "law",
+   "ref": "D0070156 §17"
+  }
+ },
+ "calm_zone_lane": {
+  "one_way": {
+   "min": 3.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 表 12.3.1"
+  },
+  "two_way_single": {
+   "min": 5.25,
+   "typical": 5.5,
+   "unit": "m",
+   "basis": "guideline",
+   "ref": "GUIDE-111 表 12.3.1"
+  }
+ },
+ "osm_class": {
+  "motorway": "express",
+  "trunk": "express",
+  "primary": "arterial",
+  "secondary": "arterial",
+  "tertiary": "collector",
+  "residential": "service",
+  "unclassified": "service",
+  "living_street": "service",
+  "service": "service"
+ },
+ "osm_class_basis": "assumed",
+ "unverified": [
+  "115-04-23 修正版規範尚未核對",
+  "公路局管轄的省道另適用《公路路線設計規範》，尚未納入",
+  "OSM 道路等級對應到本表分類為假設"
+ ]
+}

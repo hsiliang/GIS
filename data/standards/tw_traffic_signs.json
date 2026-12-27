@@ -1,0 +1,390 @@
+{
+ "schema_version": 1,
+ "table": "traffic_signs",
+ "sources": [
+  {
+   "id": "K0040014",
+   "title": "道路交通標誌標線號誌設置規則",
+   "amended": "2026-03-11",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0040014",
+   "retrieved": "2026-12-27",
+   "licence": "法規不得為著作權之標的（著作權法第 9 條）"
+  }
+ ],
+ "shapes": {
+  "triangle": {
+   "measure": "side",
+   "ref": "K0040014 §23",
+   "size": {
+    "small": {
+     "value": 0.6,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    },
+    "standard": {
+     "value": 0.9,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    },
+    "large": {
+     "value": 1.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    }
+   },
+   "border": {
+    "small": {
+     "value": 0.05,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    },
+    "standard": {
+     "value": 0.07,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    },
+    "large": {
+     "value": 0.09,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §23"
+    }
+   }
+  },
+  "circle": {
+   "measure": "diameter",
+   "ref": "K0040014 §57",
+   "size": {
+    "small": {
+     "value": 0.45,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "standard": {
+     "value": 0.65,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "large": {
+     "value": 0.9,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    }
+   },
+   "border": {
+    "standard": {
+     "value": 0.1,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57",
+     "note": "標準型"
+    }
+   },
+   "slash": {
+    "standard": {
+     "value": 0.06,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57",
+     "note": "標準型；左上至右下 45 度"
+    }
+   }
+  },
+  "octagon": {
+   "measure": "diagonal",
+   "ref": "K0040014 §57",
+   "size": {
+    "small": {
+     "value": 0.5,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "standard": {
+     "value": 0.7,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "large": {
+     "value": 0.9,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    }
+   }
+  },
+  "inverted_triangle": {
+   "measure": "side",
+   "ref": "K0040014 §57",
+   "size": {
+    "small": {
+     "value": 0.6,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "standard": {
+     "value": 0.9,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    },
+    "large": {
+     "value": 1.2,
+     "unit": "m",
+     "basis": "law",
+     "ref": "K0040014 §57"
+    }
+   }
+  }
+ },
+ "signs": [
+  {
+   "code": "遵1",
+   "title": "停車再開",
+   "shape": "octagon",
+   "ground": "red",
+   "border": "white",
+   "symbol": "white",
+   "ref": "K0040014 §58"
+  },
+  {
+   "code": "遵2",
+   "title": "讓路",
+   "shape": "inverted_triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §59",
+   "note": "設於距路口 5 m 內"
+  },
+  {
+   "code": "遵7",
+   "title": "僅准直行",
+   "shape": "circle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §61"
+  },
+  {
+   "code": "遵8",
+   "title": "僅准右轉",
+   "shape": "circle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §61"
+  },
+  {
+   "code": "遵9",
+   "title": "僅准左轉",
+   "shape": "circle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §61"
+  },
+  {
+   "code": "遵16",
+   "title": "單行道（牌面平行）",
+   "shape": "rectangle",
+   "ground": null,
+   "border": null,
+   "symbol": null,
+   "ref": "K0040014 §63",
+   "note": "顏色與尺寸在附圖，未讀取"
+  },
+  {
+   "code": "遵17",
+   "title": "單行道（牌面垂直）",
+   "shape": "rectangle",
+   "ground": null,
+   "border": null,
+   "symbol": null,
+   "ref": "K0040014 §63",
+   "note": "顏色與尺寸在附圖，未讀取"
+  },
+  {
+   "code": "遵20",
+   "title": "機慢車兩段左轉",
+   "shape": "rectangle",
+   "ground": null,
+   "border": null,
+   "symbol": null,
+   "ref": "K0040014 §65",
+   "note": "形狀、顏色與尺寸在附圖，未讀取"
+  },
+  {
+   "code": "禁1",
+   "title": "禁止進入",
+   "shape": "circle",
+   "ground": null,
+   "border": null,
+   "symbol": null,
+   "ref": "K0040014 §73",
+   "note": "圖案在附圖，未讀取"
+  },
+  {
+   "code": "禁2",
+   "title": "禁止四輪以上汽車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73"
+  },
+  {
+   "code": "禁25",
+   "title": "禁止停車",
+   "shape": "circle",
+   "ground": null,
+   "border": null,
+   "symbol": null,
+   "ref": "K0040014 §78",
+   "note": "顏色與圖案在附圖，未讀取；應加設附牌"
+  },
+  {
+   "code": "限5",
+   "title": "最高速限",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §85",
+   "note": "速限為 5 的倍數"
+  },
+  {
+   "code": "警1",
+   "title": "右彎",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §24"
+  },
+  {
+   "code": "警2",
+   "title": "左彎",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §24"
+  },
+  {
+   "code": "警8",
+   "title": "右側車道、路寬縮減",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §28"
+  },
+  {
+   "code": "警9",
+   "title": "左側車道、路寬縮減",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §28"
+  }
+ ],
+ "placement": {
+  "bottom_height": {
+   "min": 1.2,
+   "max": 2.1,
+   "typical": 2.1,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §18",
+   "note": "標誌牌下緣，原則"
+  },
+  "edge_clearance": {
+   "min": 0.5,
+   "max": 2.0,
+   "typical": 0.5,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §18",
+   "note": "牌緣至路面邊緣或緣石，原則"
+  },
+  "overhead_clearance": {
+   "min": 4.6,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §18",
+   "note": "一般道路"
+  },
+  "overhead_clearance_freeway": {
+   "min": 4.9,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §18",
+   "note": "高速公路"
+  },
+  "gantry_post_to_shoulder": {
+   "min": 0.6,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §18"
+  },
+  "max_faces_per_post": {
+   "max": 3,
+   "unit": "count",
+   "basis": "law",
+   "ref": "K0040014 §18"
+  },
+  "side": {
+   "text": "right",
+   "basis": "law",
+   "ref": "K0040014 §16"
+  },
+  "post_band": {
+   "value": 0.2,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §20",
+   "note": "黑白相間或銀白"
+  },
+  "post_band_top": {
+   "max": 1.8,
+   "unit": "m",
+   "basis": "law",
+   "ref": "K0040014 §20"
+  }
+ },
+ "assumed_geometry": {
+  "post_diameter": {
+   "value": 0.06,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定；常見鋼管外徑，待影片核對"
+  },
+  "plate_thickness": {
+   "value": 0.003,
+   "unit": "m",
+   "basis": "assumed",
+   "note": "條文無規定"
+  }
+ },
+ "order_on_post": [
+  "regulatory",
+  "warning",
+  "guide"
+ ],
+ "unverified": [
+  "圖案本身（向量圖）在附圖中，尚未繪製",
+  "方形標誌尺寸依附圖，尚未讀取"
+ ]
+}

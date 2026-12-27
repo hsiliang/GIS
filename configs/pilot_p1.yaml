@@ -37,7 +37,16 @@
       "building_split": {"zoom": 19, "code": "BUILDX"},
       "emap_filled": {"zoom": 19, "code": "EMAP16"},
       "ortho": {"zoom": 19, "code": "PHOTO2025"},
-      "emap_numbers": {"zoom": 19, "code": "EMAP6"}
+      # Other flights over the same place: roofs lean another way in each, the ground does not (ortho_check.py).
+      # The layer year is not the flight year. Here 2019 to 2022 serve one picture, 2023 = 2024, 2017 = 2018 and
+      # 2015 = 2016 (measured by hash on one tile), so only one layer of each group is an independent look.
+      "ortho_2024": {"zoom": 19, "code": "PHOTO2024"},
+      "ortho_2022": {"zoom": 19, "code": "PHOTO2022"},
+      "ortho_2018": {"zoom": 19, "code": "PHOTO2018"},
+      "ortho_2016": {"zoom": 19, "code": "PHOTO2016"},
+      "emap_numbers": {"zoom": 19, "code": "EMAP6"},
+      # National land-use survey. The user's rule (2026-12-27): its class 3 (transport) decides what is a road.
+      "landuse_traffic": {"zoom": 19, "code": "LUIMAP03"}
     }
   },
 

@@ -18,6 +18,13 @@
 .venv/bin/python scripts/pilot/score.py score 資料集資料夾 --network OSM.json [--holdout 檢核集.json]
 .venv/bin/python scripts/pilot/score.py compare 舊報告.json 新報告.json
 .venv/bin/python scripts/pilot/area.py --buildings 資料集 --road 資料集 --network OSM.json
+.venv/bin/python scripts/pilot/source_compare.py          # 圖資兩兩比對，不經過我們的成果
+.venv/bin/python scripts/pilot/ortho_check.py measure     # 多航次正射影像量樓高與平面偏移 -> layers/relief.json
+.venv/bin/python scripts/pilot/refine.py build            # 第二輪：方正化、樓高、電桿、道路分類、標線 -> layers/refined
+.venv/bin/python scripts/pilot/refine.py clip             # 裁到正式範圍 -> layers/refined_area
+.venv/bin/python scripts/pilot/refine.py answers          # 道路分類與使用者答案的一致程度
+.venv/bin/python scripts/pilot/holdout_relief.py          # 檢核角點去除高樓位移（不改凍結檔）
+.venv/bin/python scripts/pilot/footage/drone.py frames M1   # 空拍影片；其餘步驟見 docs/07-video-route.md
 .venv/bin/python scripts/pilot/media_inventory.py         # 只讀 local/media_sources.json 列出的檔案
 .venv/bin/python scripts/pilot/check_privacy.py           # 另有 --staged、--history
 .venv/bin/python -m unittest discover -s tests -t .       # 測試
@@ -33,6 +40,8 @@
 | `pilot_local.json` | 舊專案資料夾、基準值、行政區、區域圖層代碼（`tile_layers`） | `schemas/local_settings` |
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
+| `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
+| `road_answers.json` | 使用者對路段的判定 | `vector/road_class.py` 的 `apply_answers` |
 
 ## 設計重點
 
@@ -75,3 +84,19 @@
 | `extra/road_segments.json`、`road_gaps.json`、`road_fills.geojson` | 每段路的寬度與信心；補接紀錄；推估的路面 |
 | `extra/spot_heights.json` | 地面標高點，以及與地形不符者（橋面、堤防或誤讀） |
 | `../drawn_roads_only/` | 完全不用 OSM 補接的版本，供公平檢查連通 |
+
+## 第二輪（`refine.py`）
+
+`layers/current` 永遠不改，所以每一步都能還原。變更前後的值在 `refined/extra/changes.json`。
+
+| 項目 | 做法 | 程式 |
+|---|---|---|
+| 輪廓方正化 | 只對「夾角小到地圖分不出來」的邊轉正；每個頂點最多移 0.30 m；鄰棟共用頂點，所以不會裂開 | `vector/regularize.py` |
+| 樓高 | 每個來源各出一個候選值，取排序最前者，其他只用來佐證或示警：官方讀值、空拍、正射影像傾斜、建照、OSM、樓層 | `vector/height_model.py` |
+| 正射影像傾斜 | 同一屋頂在不同航次會往不同方向偏，偏移量與樓高成正比，可同時解出樓高與真實平面位置 | `vector/relief.py` |
+| 電桿 | 用 1/1000 圖的電桿符號定位，台電資料只提供「有哪些桿」 | `vector/poles.py` |
+| 道路分類 | 國土利用調查第 3 類決定是不是道路；其他圖資只決定是哪一種路 | `vector/road_class.py` |
+| 斷路判定 | 在 1/1000 圖上找不穿牆的通路，不用 OSM 自證 | `vector/passage.py` |
+| 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py` |
+
+輸出 `layers/refined/`：`buildings`、`road_surface`、`poles`、`markings`、`road_links`，以及 `extra/` 的 `changes.json`、`height_review.json`（來源互相矛盾的樓高）、`links_not_joined.json`、`road_widths.json`、`crossings.json`、`summary.json`。
