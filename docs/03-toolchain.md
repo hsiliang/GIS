@@ -84,3 +84,12 @@
 | Qgis2threejs | QGIS 場景匯出 glTF 給 Blender | 匯出的網格通常不是水密的，需要 Blender 清理 |
 
 結論：市面上的城市產生器多為程序化或 OSM 方塊，**沒有一個能直接做出你要的寫實細節**。核心仍是我們自己的 L0–L3 流程，外部工具只負責匯入與對位。
+
+## 7. 本機環境（2026-12-27 安裝並驗證）
+
+- 硬體：Apple M5、24 GB（不是先前假設的 M4）。
+- Blender 5.3.1（Homebrew cask）：Cycles 可用 Metal，偵測到 Apple M5 GPU（10 核）。
+- QGIS 4.4.1（Homebrew cask）、GDAL 3.13.4、ffmpeg 9.1（Homebrew）。
+- Python 3.15.3 虛擬環境 `.venv/`（不進 repo）：shapely、pyproj、rasterio、geopandas、numpy、pillow、opencv-python-headless；版本見 `requirements.txt`。
+- 重建環境：`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`。
+- 未安裝：COLMAP 稠密重建需要 CUDA，本機不能用。
