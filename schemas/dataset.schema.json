@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vector dataset that score.py reads. Layers are GeoJSON files in metres, relative to frame.offset",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "frame",
+    "layers"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "frame": {
+      "type": "object",
+      "required": [
+        "crs",
+        "offset"
+      ],
+      "properties": {
+        "crs": {
+          "const": "EPSG:3826"
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "layers": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "buildings": {
+          "type": "string",
+          "minLength": 1
+        },
+        "road_surface": {
+          "type": "string",
+          "minLength": 1
+        },
+        "poles": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wires": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decks": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signs": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": false
+}

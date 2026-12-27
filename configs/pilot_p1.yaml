@@ -1,0 +1,133 @@
+# Pilot P1 settings (docs/05-pilot-plan.md). Public file: no coordinates, no place names, no media names.
+# Format: the JSON subset of YAML 1.2 plus full-line comments, so it is valid YAML
+# and is read without a YAML package (scripts/pilot/common/config.py).
+{
+  "schema_version": 1,
+  "pilot_id": "P1",
+
+  # Relative to the project folder. Everything under local/ and data/{raw,local}/ is untracked.
+  "paths": {
+    "center": "local/pilot_center.json",
+    "local_settings": "local/pilot_local.json",
+    "raw": "data/raw/p1",
+    "work": "data/local/p1"
+  },
+  "work_subdirs": ["area", "holdout", "layers", "buildings", "textures", "scenes", "renders", "qa", "export", "state"],
+
+  "state": {"db": "state/jobs.sqlite", "ids": "state/ids.json", "handoff": "state/HANDOFF.md", "lease_s": 900},
+
+  # Plan F.3: 5 s doubling to 5 min, at least 40 min in total, no new network work 03:50-04:20.
+  "network": {
+    "retry": {"first_s": 5, "max_s": 300, "total_s": 2400, "jitter": 0.25},
+    "quiet": {"start": "03:50", "end": "04:20", "timezone": "Asia/Taipei"},
+    "min_interval_s": 2.0
+  },
+
+  # Plan C.2.
+  "area": {
+    "fetch_margin_m": 400,
+    "bbox_step_deg": 0.01,
+    "touch_tol_m": 0.02,
+    "group_gap_m": 0.5,
+    "max_group_overshoot_m": 150,
+    "max_area_ratio": 1.35,
+    "ground_reach_m": 25,
+    "ground_ray_step_m": 1.0,
+    "closing_m": 10,
+    "road_extension_m": 30,
+    "elevated_extension_m": 60,
+    "context_ring_m": 200,
+    "round_m": 0.001,
+    # Only for a trial run before the road surface exists (T14). Results are marked low confidence.
+    "fallback_road_width_m": {
+      "motorway": 14, "trunk": 14, "primary": 14, "secondary": 12, "tertiary": 10,
+      "residential": 7, "unclassified": 7, "living_street": 5, "service": 4, "default": 5
+    }
+  },
+
+  # Plan A.2. Insets keep the cut edge of the area out of the road and deck checks.
+  "score": {
+    "axis_tol_deg": 2.0,
+    "short_edge_m": 0.5,
+    "zigzag": {"simplify_m": 0.1, "turn_deg": 5.0, "max_edge_m": 3.0},
+    "overlap_m2": 5.0,
+    "near_building_m": 0.3,
+    "wire_attach_m": 0.5,
+    "wire_cross_m": 0.5,
+    "same_floor_check": 4,
+    "tall_floors": 8,
+    "network": {
+      "inset_m": 20, "inside_tol_m": 0.3, "min_edge_m": 8, "clear_halfwidth_m": 1.25, "end_offset_m": 3,
+      "end_search_m": 4, "min_component_m2": 2, "off_tol_m": 0.5, "off_run_m": 3
+    },
+    "deck": {"end_inset_m": 15, "bridge_inset_m": 5, "same_level_m": 0.35, "cover_tol_m": 2, "ground_z_m": 0.3},
+    "holdout": {"search_m": 5.0, "pole_search_m": 8.0}
+  },
+
+  # Plan section B. A row passes only if every check was measured and passed and nothing is in "elsewhere".
+  "requirements": [
+    {"id": 1, "title": "outlines", "checks": [
+      {"metric": "road.short_edge_share", "op": "<=", "value": 0.02},
+      {"metric": "road.zigzag_per_100m", "op": "<=", "value": 1.0},
+      {"metric": "truth.building_corner.rmse_m", "op": "<=", "value": 0.30},
+      {"metric": "truth.building_corner.p95_m", "op": "<=", "value": 0.60},
+      {"metric": "truth.building_corner.unmatched", "op": "==", "value": 0}],
+     "elsewhere": ["shared-edge topology of neighbours (T13)"]},
+    {"id": 2, "title": "closed walls", "checks": [],
+     "elsewhere": ["non-manifold edges, holes, empty materials, missing files, back faces (Blender checks, T20)"]},
+    {"id": 3, "title": "road width, markings, links", "checks": [
+      {"metric": "network.split", "op": "==", "value": 0},
+      {"metric": "network.endpoint_missing", "op": "==", "value": 0},
+      {"metric": "truth.road_width.p95_m", "op": "<=", "value": 0.30},
+      {"metric": "truth.road_width.unmatched", "op": "==", "value": 0}],
+     "elsewhere": ["marking position (T30)"]},
+    {"id": 4, "title": "poles", "checks": [
+      {"metric": "poles.on_road_unregistered", "op": "==", "value": 0},
+      {"metric": "poles.in_building", "op": "==", "value": 0},
+      {"metric": "truth.pole.p95_m", "op": "<=", "value": 0.5},
+      {"metric": "truth.pole.unmatched", "op": "==", "value": 0}],
+     "elsewhere": ["clearance on walkways (T21)"]},
+    {"id": 5, "title": "interchange", "checks": [
+      {"metric": "decks.joint_gap_max_m", "op": "<=", "value": 0.02},
+      {"metric": "decks.joint_step_max_m", "op": "<=", "value": 0.02},
+      {"metric": "decks.loose_ends", "op": "==", "value": 0},
+      {"metric": "truth.deck_z.max_m", "op": "<=", "value": 0.5},
+      {"metric": "truth.deck_z.unmatched", "op": "==", "value": 0}],
+     "elsewhere": ["coincident faces, topology against evidence, piers, clearance (T18, T32)"]},
+    {"id": 6, "title": "wires", "checks": [
+      {"metric": "wires.attach_gap_max_m", "op": "<=", "value": 0.05},
+      {"metric": "wires.cross_building", "op": "==", "value": 0}],
+     "elsewhere": ["number of wires against seen samples (T42)"]},
+    {"id": 7, "title": "signs", "checks": [], "elsewhere": ["text, aspect ratio, colour, blind review (T51)"]},
+    {"id": 8, "title": "materials", "checks": [], "elsewhere": ["material class on every face, three lights (T23)"]},
+    {"id": 9, "title": "textures", "checks": [], "elsewhere": ["angles, window position, density, facade ID (T51)"]},
+    {"id": 10, "title": "realistic, not stylised", "checks": [], "elsewhere": ["scale references, S3 blind review"]},
+    {"id": 11, "title": "no people or vehicles", "checks": [
+      {"metric": "static.not_fixed", "op": "==", "value": 0}],
+     "elsewhere": ["detector and contact sheets (T53)"]}
+  ],
+
+  # Plan A.3: size of the frozen holdout set.
+  "holdout_counts": {"building_corner": 60, "curb": 40, "road_width": 30, "pole": 30, "height": 30, "deck_z": 15},
+
+  # Plan D.2. All three open-data sources use the Open Government Data License, version 1.0.
+  "sources": {
+    "osm": {
+      "title": "OpenStreetMap", "url": "https://overpass-api.de/api/interpreter",
+      "licence": "ODbL-1.0", "attribution": "© OpenStreetMap contributors"},
+    "dem20": {
+      "title": "2026年版全臺灣20公尺網格數值地形模型DTM資料", "page": "https://data.gov.tw/dataset/178729",
+      "url": "https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/B6219841-E247-4743-958D-77FB61067092/resource/D788C60B-33CB-4A84-A438-EC6E8B7060F1/download",
+      "index_match": "新北市20MDEM(2026)",
+      "licence": "OGDL-Taiwan-1.0", "attribution": "內政部"},
+    "taipower_poles": {
+      "title": "台灣電力公司新北市電桿坐標及桿號", "page": "https://data.gov.tw/dataset/122524",
+      "url": "https://service.taipower.com.tw/data/opendata/apply/file/d077010/New_Taipei_City.csv",
+      "licence": "OGDL-Taiwan-1.0", "attribution": "台灣電力公司"},
+    "building_permits": {
+      "title": "新北市建築執照存查", "page": "https://data.gov.tw/dataset/123639",
+      "url": "https://data.ntpc.gov.tw/api/datasets/c1487d7b-fff1-43d3-a2ce-4716eab4d286/csv/file",
+      "drop_fields": ["proprietor", "designer", "supervisor", "constructor"],
+      "licence": "OGDL-Taiwan-1.0", "attribution": "新北市政府工務局"}
+  }
+}

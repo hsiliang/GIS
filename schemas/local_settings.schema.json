@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private paths (local/pilot_local.json), relative to the project folder",
+  "type": "object",
+  "required": [
+    "old_project_data",
+    "baseline_metrics",
+    "baseline_osm"
+  ],
+  "properties": {
+    "old_project_data": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseline_metrics": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseline_osm": {
+      "type": "string",
+      "minLength": 1
+    },
+    "district": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Used to select building permits. Private."
+    }
+  },
+  "additionalProperties": false
+}

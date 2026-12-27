@@ -11,4 +11,9 @@ for f in $(git diff --cached --name-only --diff-filter=AM); do
       echo "BLOCKED (local-only pattern): $f"; bad=1;;
   esac
 done
+# Private strings and locations (values are read from local/, see scripts/pilot/check_privacy.py).
+root=$(git rev-parse --show-toplevel)
+py="$root/.venv/bin/python"
+[ -x "$py" ] || py=python3
+"$py" "$root/scripts/pilot/check_privacy.py" --staged || bad=1
 exit $bad
