@@ -226,14 +226,14 @@ def run(model, anchors, outlines):
         unit = np.median(np.linalg.norm(np.diff(c, axis=0), axis=1))  # about 1.2 m, a walking step per second
         near = np.min([np.linalg.norm(pts - q, axis=1) for q in c[::6]], axis=0)
         keep = near < 35 * unit
-        lc, lp, _ = level(c, rot[a:b], pts[keep])
+        lc, lp, turn = level(c, rot[a:b], pts[keep])
         foot = np.median(lc[:, 2])
         beside = np.min([np.hypot(*(lp[:, :2] - q[:2]).T) for q in lc[::4]], axis=0) < 5 * unit
         under = lp[beside & (lp[:, 2] < foot - 0.5 * unit) & (lp[:, 2] > foot - 2.5 * unit), 2]
         if len(under) < 50:
             continue
         ground = float(np.median(under))
-        parts.append({"a": a, "b": b, "lc": lc, "lp": lp, "seen": seen[keep], "ground": ground, "scale": CAMERA / (foot - ground)})
+        parts.append({"a": a, "b": b, "lc": lc, "lp": lp, "seen": seen[keep], "ground": ground, "turn": turn, "scale": CAMERA / (foot - ground)})
 
     def fit(w, start, reach, side, bend, scale=None):
         """Lay one window on the map, beginning at the places `start` of its pictures."""
@@ -287,6 +287,7 @@ def run(model, anchors, outlines):
         record.append({"from": names[a], "to": names[b - 1], "share_on_walls": round(q["share"], 3), "rival": round(q["rival"], 3), "carried": q.get("carried", False),
                        "along": round(float(q["along"]), 1), "over": round(float(q["over"]), 1), "metres_per_unit": round(float(scale), 2),
                        "camera_above_ground": round(float(np.median(w["lc"][:, 2]) * scale - ground), 2), "walk_m": round(path.length, 1),
+                       "place": {"f": [q["f"].real, q["f"].imag], "t": [q["t"].real, q["t"].imag], "turn": w["turn"].tolist(), "ground": w["ground"]},
                        "start": walk[0].round(1).tolist(), "end": walk[-1].round(1).tolist()})
         for i in some:
             if shapely.distance(shapes[i], path) > 32:
@@ -327,7 +328,7 @@ def main(argv=None):
     found, record = run(np.load(a.work / "model.npz"), read_json(a.anchors), outlines)
     write_json(a.work / "fronts.json", {"windows": record, "fronts": found, "heights": {b: v for b, m in found.items() if (v := usable(m)) is not None}})
     for r in record:
-        print(r)
+        print({k: v for k, v in r.items() if k != "place"})
     rows = []
     for b, m in found.items():
         value = usable(m)

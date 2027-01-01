@@ -7,6 +7,8 @@ import numpy as np
 import shapely
 from shapely.geometry import Polygon
 
+BLOCK = 12  # cells
+
 
 class Terrain:
     def __init__(self, x0, y0, step, z):
@@ -20,7 +22,13 @@ class Terrain:
                 cells.append(Polygon([(x, y), (x + s, y), (x + s, y + s)]))
                 cells.append(Polygon([(x, y), (x + s, y + s), (x, y + s)]))
         self.cells = np.array(cells, dtype=object)
-        self.tree = shapely.STRtree(self.cells)
+        # blocks of whole cells: cutting a large outline block by block first is much faster
+        row, col = np.repeat(np.arange(rows - 1), 2 * (cols - 1)) // BLOCK, np.tile(np.arange(cols - 1).repeat(2), rows - 1) // BLOCK
+        self.blocks = []
+        for r in range((rows - 2) // BLOCK + 1):
+            for c in range((cols - 2) // BLOCK + 1):
+                own = self.cells[(row == r) & (col == c)]
+                self.blocks.append((shapely.box(*shapely.total_bounds(own)), own))
 
     @property
     def box(self):
@@ -40,9 +48,17 @@ class Terrain:
 
     def pieces(self, geometry):
         """The geometry cut along the terrain triangles."""
-        hit = self.tree.query(geometry, predicate="intersects")
+        out = []
         shapely.prepare(geometry)
-        return shapely.get_parts(shapely.intersection(self.cells[hit], geometry))
+        for box, cells in self.blocks:
+            if not geometry.intersects(box):
+                continue
+            part = geometry.intersection(box)
+            shapely.prepare(part)
+            whole = shapely.covers(part, cells)
+            rest = cells[~whole & shapely.intersects(part, cells)]
+            out += [cells[whole], shapely.get_parts(shapely.intersection(rest, part))]
+        return np.concatenate(out) if out else np.array([], dtype=object)
 
 
 def surface(polygon, terrain, lift=0.0, least=1e-6):

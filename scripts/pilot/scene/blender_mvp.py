@@ -5,8 +5,8 @@
 
 Needs the files of export.py. --stills renders the middle frame of every shot; --shot renders all frames of one
 shot as PNG and skips those that exist, so an interrupted run continues. Saves mvp.blend beside the scene.
-Roof colours come from the orthophoto. Windows, shop fronts and wall colours are an invented placeholder pattern,
-NOT what the real buildings look like.
+Roof colours come from the orthophoto, wall colours partly from the walk video. Where each window, shop, sign and air
+conditioner hangs is invented (facade.py); the backdrop outside the area only has a painted window pattern.
 """
 import argparse
 import json
@@ -149,6 +149,121 @@ def wall(name, windows):
     return m.done(colour, m.math("SUBTRACT", 0.85, m.math("MULTIPLY", is_pane, 0.65)))
 
 
+def own_wall(name):
+    """Wall in the colour of its building, with slab lines and the dark streaks that rain leaves."""
+    m = Nodes(name)
+    own = m.node("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="wall_rgb").outputs["Color"]
+    uv = m.node("ShaderNodeSeparateXYZ")
+    m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
+    u, v = uv.outputs[0], uv.outputs[1]
+    storey = m.node("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="storey_m").outputs["Fac"]
+    seed = m.math("MULTIPLY", m.node("ShaderNodeObjectInfo").outputs["Random"], 500.0)
+    place = m.node("ShaderNodeCombineXYZ")
+    for s, x in zip(place.inputs, (m.math("MULTIPLY", u, 1.1), m.math("MULTIPLY", v, 0.16), seed)):
+        m.put(s, x)
+    streak = m.node("ShaderNodeTexNoise")
+    m.put(streak.inputs["Vector"], place.outputs[0])
+    streak.inputs["Detail"].default_value = 5.0
+    dirt = m.math("SUBTRACT", 1.12, m.math("MULTIPLY", m.math("MAXIMUM", m.math("SUBTRACT", streak.outputs[0], 0.5), 0.0), 1.1))
+    tile = m.math("MULTIPLY", m.math("LESS_THAN", m.math("PINGPONG", v, 0.03), 0.0022), 0.10)
+    slab = m.math("MULTIPLY", m.math("GREATER_THAN", m.math("FRACT", m.math("DIVIDE", v, storey)), 0.965), 0.15)
+    shade = m.math("MULTIPLY", m.math("MULTIPLY", dirt, m.math("SUBTRACT", 1.0, slab)), m.math("SUBTRACT", 1.0, tile))
+    return m.done(m.scaled(own, m.math("MULTIPLY", shade, m.noise(0.4, 0.86, 1.1))), 0.8)
+
+
+def coloured(name, rough, metal=0.0, lines=None, holes=False):
+    """Things on walls: the colour comes with the mesh. lines: period of sideways ribs; holes: a lattice of bars."""
+    m = Nodes(name)
+    c = m.scaled(m.node("ShaderNodeVertexColor", layer_name="tint").outputs[0], m.noise(1.2, 0.85, 1.1))
+    uv = m.node("ShaderNodeSeparateXYZ")
+    m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
+    if lines:
+        c = m.scaled(c, m.math("ADD", 0.72, m.math("MULTIPLY", m.math("PINGPONG", uv.outputs[1], lines), 0.4 / lines)))
+    if holes:
+        bar = m.math("MAXIMUM", m.math("LESS_THAN", m.math("PINGPONG", uv.outputs[0], 0.06), 0.008), m.math("LESS_THAN", m.math("PINGPONG", uv.outputs[1], 0.21), 0.012))
+        m.put(m.bsdf.inputs["Alpha"], bar)
+        m.mat.surface_render_method = "DITHERED"
+    return m.done(c, rough, metal)
+
+
+def glazing(name, light):
+    """Glass: dark, curtains behind some panes; shops show some light from inside."""
+    m = Nodes(name)
+    each = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="1D")
+    m.put(each.inputs["W"], m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="cell").outputs["Fac"])
+    c = m.choose(each.outputs["Value"], [(0.03, 0.037, 0.04), (0.05, 0.06, 0.06), (0.17, 0.165, 0.15), (0.035, 0.05, 0.047), (0.08, 0.085, 0.085), (0.24, 0.23, 0.20)])
+    if light:
+        c = m.scaled((0.10, 0.09, 0.075), m.noise(0.9, 0.25, 1.9, 6.0))
+        m.put(m.bsdf.inputs["Emission Color"], (1.0, 0.86, 0.68, 1))
+        m.put(m.bsdf.inputs["Emission Strength"], m.noise(0.8, 0.0, 0.16, 5.0))
+    return m.done(c, 0.12)
+
+
+def picture(name, file, cols, rows):
+    """One field of a sheet of signs, chosen by the cell number; the other faces are plain."""
+    m = Nodes(name)
+    uv = m.node("ShaderNodeSeparateXYZ")
+    m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
+    cell = m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="cell").outputs["Fac"]
+    col = m.math("MODULO", cell, cols)
+    row = m.math("FLOOR", m.math("DIVIDE", m.math("ADD", cell, 0.01), cols))
+    at = m.node("ShaderNodeCombineXYZ")
+    m.put(at.inputs[0], m.math("DIVIDE", m.math("ADD", col, uv.outputs[0]), cols))
+    m.put(at.inputs[1], m.math("SUBTRACT", 1.0, m.math("DIVIDE", m.math("SUBTRACT", m.math("ADD", row, 1.0), uv.outputs[1]), rows)))
+    tex = m.node("ShaderNodeTexImage", image=bpy.data.images.load(str(file)))
+    m.put(tex.inputs[0], at.outputs[0])
+    c = m.mix(m.math("LESS_THAN", uv.outputs[0], -0.5), tex.outputs[0], (0.25, 0.25, 0.25, 1))
+    return m.done(m.scaled(c, m.noise(0.7, 0.72, 0.98)), 0.45)
+
+
+def cooler(name):
+    """Outdoor unit of an air conditioner: a dark round grille on a light box."""
+    m = Nodes(name)
+    uv = m.node("ShaderNodeSeparateXYZ")
+    m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
+    dx, dy = m.math("MULTIPLY", m.math("SUBTRACT", uv.outputs[0], 0.38), 0.82), m.math("MULTIPLY", m.math("SUBTRACT", uv.outputs[1], 0.5), 0.58)
+    d = m.math("SQRT", m.math("ADD", m.math("MULTIPLY", dx, dx), m.math("MULTIPLY", dy, dy)))
+    hole = m.math("MULTIPLY", m.math("LESS_THAN", d, 0.235), m.math("GREATER_THAN", m.math("PINGPONG", d, 0.018), 0.006))
+    c = m.mix(hole, m.node("ShaderNodeVertexColor", layer_name="tint").outputs[0], (0.05, 0.05, 0.05, 1))
+    return m.done(m.scaled(c, m.noise(1.5, 0.65, 1.0)), 0.6)
+
+
+def striped_pole():
+    """Concrete with the black and yellow warning stripes up to 2 m that the videos show on most poles."""
+    m = Nodes("pole_concrete")
+    at = m.node("ShaderNodeSeparateXYZ")
+    m.put(at.inputs[0], m.node("ShaderNodeTexCoord").outputs["Object"])
+    turn = m.math("MULTIPLY", m.math("ARCTAN2", at.outputs[1], at.outputs[0]), 0.16)
+    band = m.math("GREATER_THAN", m.math("FRACT", m.math("DIVIDE", m.math("ADD", at.outputs[2], turn), 0.5)), 0.5)
+    low = m.between(at.outputs[2], 0.35, 2.0)
+    c = m.mix(low, (0.38, 0.37, 0.35, 1), m.mix(band, (0.03, 0.03, 0.03, 1), (0.72, 0.42, 0.03, 1)))
+    return m.done(m.scaled(c, m.noise(2.0, 0.8, 1.1)), 0.8)
+
+
+def add_facades(folder, mats, where):
+    """One mesh per material for everything on the walls of the area."""
+    arr = np.load(folder / "facade.npz")
+    for name in sorted({k.rsplit("_", 1)[0] for k in arr.files}):
+        v, n = arr[name + "_v"].astype(np.float64), len(arr[name + "_rgb"])
+        mid = v.mean(0)
+        me = bpy.data.meshes.new("walls_" + name)
+        me.vertices.add(4 * n)
+        me.vertices.foreach_set("co", (v - mid).astype(np.float32).ravel())
+        me.loops.add(4 * n)
+        me.loops.foreach_set("vertex_index", np.arange(4 * n, dtype=np.int32))
+        me.polygons.add(n)
+        me.polygons.foreach_set("loop_start", np.arange(0, 4 * n, 4, dtype=np.int32))
+        me.update(calc_edges=True)
+        me.uv_layers.new(name="metres").data.foreach_set("uv", arr[name + "_uv"].ravel())
+        rgba = np.column_stack([arr[name + "_rgb"], np.ones(n)]).astype(np.float32).repeat(4, 0)
+        me.color_attributes.new("tint", "FLOAT_COLOR", "CORNER").data.foreach_set("color", rgba.ravel())
+        me.attributes.new("cell", "FLOAT", "FACE").data.foreach_set("value", arr[name + "_cell"].astype(np.float32))
+        me.materials.append(mats["on_" + name])
+        ob = bpy.data.objects.new("walls_" + name, me)
+        ob.location, ob["class"], ob["place_assumed"] = mid, name, True
+        where.objects.link(ob)
+
+
 def tinted(name, gain, spread, rough, ribs=False):
     """Surface whose colour comes with the mesh (roof colour seen in the orthophoto)."""
     m = Nodes(name)
@@ -210,8 +325,12 @@ def add_trees(data, mats, where):
             where.objects.link(t)
 
 
-def materials():
+def materials(folder):
     return {
+        "own_wall": own_wall("wall_own"), "on_frame": coloured("window_frame", 0.5), "on_ledge": coloured("rain_ledge", 0.85), "on_glass": glazing("window_glass", False),
+        "on_shopglass": glazing("shop_glass", True), "on_cage": coloured("window_cage", 0.5, holes=True), "on_ac": cooler("air_conditioner"),
+        "on_pipe": coloured("pipe", 0.6), "on_shutter": coloured("shutter", 0.45, 0.3, 0.05), "on_door": coloured("door", 0.4), "on_sheet": coloured("awning", 0.5),
+        "on_dark": coloured("opening", 0.9), "on_board": picture("sign_board", folder / "boards.png", 4, 6), "on_fin": picture("sign_fin", folder / "fins.png", 12, 2),
         "wall": wall("wall_tile", True), "wall_plain": wall("wall_plain", False), "column": wall("column", False),
         "sheet": tinted("wall_sheet", 0.85, 0.15, 0.6, True), "roof": tinted("roof_flat", 1.0, 0.25, 0.9),
         "sheet_roof": tinted("roof_sheet", 1.0, 0.12, 0.5, True), "walk": plain("arcade_floor", (0.30, 0.28, 0.26), 1.5, 0.15, 0.6),
@@ -224,7 +343,10 @@ def materials():
         "wire": Nodes("wire").done((0.02, 0.02, 0.02, 1), 0.6),
         "leaves": leaves("leaves", 0), "hedge": leaves("hedge", 0.2), "bark": plain("bark", (0.10, 0.075, 0.05), 3.0, 0.3),
         "kerb": plain("kerb", (0.42, 0.42, 0.40), 1.0, 0.2), "white": plain("paint_white", (0.72, 0.72, 0.70), 2.0, 0.2, 0.7),
-        "yellow": plain("paint_yellow", (0.68, 0.46, 0.06), 2.0, 0.2, 0.7), "pole": plain("pole_concrete", (0.38, 0.37, 0.35), 2.0, 0.15)}
+        "yellow": plain("paint_yellow", (0.68, 0.46, 0.06), 2.0, 0.2, 0.7), "pole": striped_pole()}
+
+
+WALLS_OF_AREA = {"wall": "own_wall", "wall_plain": "own_wall", "column": "own_wall"}
 
 
 def add_building(b, mats, where):
@@ -237,7 +359,7 @@ def add_building(b, mats, where):
         return names.index(name)
     for v in b["volumes"]:
         colour, z0, z1 = (*(v["colour"] or (0.33, 0.33, 0.31)), 1.0), v["z0"], v["z1"]
-        w, r = slot(v["wall"]), slot(v["roof"])
+        w, r = slot(WALLS_OF_AREA.get(v["wall"], v["wall"]) if b["area"] else v["wall"]), slot(v["roof"])
         for ring in v["rings"]:
             run = 0.0
             for (x, y), (p, q) in zip(ring, ring[1:] + ring[:1]):
@@ -267,7 +389,7 @@ def add_building(b, mats, where):
     me.polygons.foreach_set("material_index", slots)
     ob = bpy.data.objects.new(b["id"], me)
     ob.location = (ox, oy, 0)
-    ob["storey_m"] = b["storey_m"]
+    ob["storey_m"], ob["wall_rgb"] = b["storey_m"], b["wall_rgb"]
     ob["class"], ob["building_id"], ob["height_from"] = "building", b["id"], b["height_from"] or ""
     ob["height_confidence"], ob["volumes_from"] = b["height_confidence"] or "", ",".join(sorted({v["why"] for v in b["volumes"]}))
     where.objects.link(ob)
@@ -313,7 +435,7 @@ def build(folder):
     scene = bpy.context.scene
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
-    mats = materials()
+    mats = materials(folder)
     base, near, far, poles = (collection(n) for n in ("ground", "buildings", "backdrop", "poles"))
     for name, mat, smooth in (("ground", "ground", True), ("road", "road", True), ("kerb", "kerb", False), ("green", "green", True),
                               ("water", "water", True), ("bed", "bed", True), ("bedside", "bedside", False),
@@ -341,6 +463,7 @@ def build(folder):
     for b in data["buildings"]:
         add_building(b, mats, near if b["area"] else far)
     add_tanks(data["buildings"], mats, near)
+    add_facades(folder, mats, near)
     h, r = data["pole"]["height"], data["pole"]["radius"]
     ring = [(math.cos(a), math.sin(a)) for a in (2 * math.pi * i / 10 for i in range(10))]
     v = [(r * x, r * y, -0.3) for x, y in ring] + [(0.65 * r * x, 0.65 * r * y, h) for x, y in ring]

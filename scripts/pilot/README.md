@@ -28,6 +28,7 @@
 .venv/bin/python scripts/pilot/scene/export.py            # 圖層 -> Blender 用的場景檔（data/local/p1/scenes/mvp）
 .venv/bin/python scripts/pilot/footage/drone.py frames M1   # 空拍影片；其餘步驟見 docs/07-video-route.md
 .venv/bin/python scripts/pilot/footage/street.py 重建資料夾 錨點.json   # 步行影片量對街立面高度，見 docs/07 §5
+.venv/bin/python scripts/pilot/footage/fronts.py 重建資料夾                # 對街立面拉正成平面圖，讀牆色（street.py 之後跑）
 .venv/bin/python scripts/pilot/media_inventory.py         # 只讀 local/media_sources.json 列出的檔案
 .venv/bin/python scripts/pilot/check_privacy.py           # 另有 --staged、--history
 .venv/bin/python -m unittest discover -s tests -t .       # 測試
@@ -123,5 +124,6 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - **植栽與水面（`green.py`）：** 綠地、樹林、分隔島由正射影像的顏色與粗糙度判斷，水面取自 OSM。樹的位置是樹林內撒點，不是逐棵定位。
 - **高架（`decks.py`）：** 走向取自 OSM，高程由 1/1000 圖印在橋面上的標高點解出，標高點之間是平滑推估；橋墩位置是推估。另查建物是否插進橋面（`buildings_in_viaduct`）。
 - **電線（`wires.py`）：** 同街同側、相距 12 至 55 m 且中間沒有房子的電桿才相連，接法是推論。
-- **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、牆色、水塔與樹形都是示意，不是真實外觀。
-- **還沒有：** 號誌標誌、車道線、招牌、冷氣與鐵窗、真實立面材質。正式範圍外的建物只是背景。
+- **立面（`facade.py`、`signs.py`）：** 依牆面朝向分成臨路、後側、貼鄰三種，各自配窗、鐵窗、冷氣、雨遮、鐵捲門、店面與招牌。比例由步行影片 47 棟拉正立面目視統計；有拍到的棟取用影片牆色，其餘由同一組顏色抽選。每一扇窗、每一塊招牌的位置都是推估，招牌只寫通用行業名，不用真實店名。
+- **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、多數牆色、水塔與樹形都是示意，不是真實外觀。
+- **還沒有：** 號誌標誌、車道線、逐棟核對的窗戶與店面。正式範圍外的建物只是背景。

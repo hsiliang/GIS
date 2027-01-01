@@ -12,6 +12,7 @@ lane lines; poles and kerbs have one assumed height each.
 """
 import argparse
 import math
+import random
 import sys
 from collections import Counter
 from pathlib import Path
@@ -29,7 +30,7 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, green, massing, roofs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, green, massing, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
 
 STEP, MARGIN = 10.0, 60.0
@@ -108,13 +109,52 @@ def buildings(ws, ds, ter, mine, road):
         source = next((e for e in p["provenance"] if e["attribute"] == "height"), {})
         n = p["floors"] or max(1, round(height / 3.2))
         out.append({"id": ident, "area": ident in mine, "base": base, "top": base + height, "bottom": bottom,
-                    "storey_m": height / n if 2.4 <= height / n <= 6 else height / max(1, round(height / 3.2)),
+                    "open_sides": edges, "storey_m": height / n if 2.4 <= height / n <= 6 else height / max(1, round(height / 3.2)),
                     "height_from": source.get("method"), "height_confidence": source.get("confidence"), "tanks": tanks, "volumes": rounded(vols)})
         count["sheet seen" if roof and roof["sheet"] else "no sheet seen" if roof else "roof not visible"] += 1
         count["arcade"] += any(v["under"] for v in vols)
         count["roof count only"] += any(v["why"] == "count" for v in vols)
         count["roof addition"] += any(v["wall"] == "sheet" and v["z0"] >= base + height - 0.01 for v in vols)
     return out, dict(count), photo, seen
+
+
+def seen_walls(ws):
+    """{building id: sRGB colour} of walls that the walk video shows well (footage/fronts.py)."""
+    f = ws.work / "video/m3/a/flat.json"
+    out = {}
+    for b, r in (read_json(f) if f.exists() else {}).items():
+        if r["blur"] <= 0.13 and r["wall_bgr"]:
+            c = r["wall_bgr"][::-1]
+            if max(c) - min(c) < 0.24 * max(c) and max(c) > 75:  # a stronger colour is a sign, darker is shade
+                out[b] = c
+    return out
+
+
+def fronts(ws, ds, shapes, builds, mine, road, ways):
+    """Box table of everything on the outer walls of the area's buildings; sets b["wall_rgb"]."""
+    main = {g.wkb for g in arcade_lines(ws, ds.offset)}
+    kind = {w: "street" for w in ("primary", "secondary", "tertiary")}
+    streets = [(w.line, "main" if w.line.wkb in main else kind.get(w.highway, "lane")) for w in osm.roads(ways) if w.line.length > 5]
+    around = facade.Around([g for _, g in shapes], [b["top"] for b in builds], road, streets)
+    colours, rows, count = seen_walls(ws), [], Counter()
+    for i, ((p, g), b) in enumerate(zip(shapes, builds)):
+        dice = random.Random("wall" + b["id"])
+        b["wall_rgb"] = facade.linear(colours.get(b["id"]) or dice.choice(facade.WALLS)).round(4).tolist()
+        if b["id"] not in mine:
+            continue
+        count["wall colour seen in the video"] += b["id"] in colours
+        bodies = [v for v in b["volumes"] if v["wall"] in ("wall", "sheet") and v["why"] in ("map", "street") and v["z1"] > b["base"] + 2.3]
+        open_sides = [(q[0], q[1], massing.ARCADE_DEPTH) for q in b.pop("open_sides")] if any(v["under"] for v in bodies) else []
+        walls = around.walls(i, g, open_sides)
+        for e in walls:
+            u = np.subtract(e["b"], e["a"]) / math.dist(e["a"], e["b"])
+            inside = Point((e["a"][0] + e["b"][0]) / 2 - u[1] * 0.3, (e["a"][1] + e["b"][1]) / 2 + u[0] * 0.3)
+            e["top"] = max((v["z1"] for v in bodies if v["polygon"].contains(inside) and v["z1"] <= b["top"] + 0.01), default=b["top"]) - b["base"]
+            e["above"] = e.pop("above_z") - b["base"]
+            count[e["kind"]] += 1
+        storeys = p["floors"] or max(1, round((b["top"] - b["base"]) / 3.2))
+        facade.dress(rows, b["id"], walls, colours.get(b["id"]) or dice.choice(facade.WALLS), b["base"], storeys, b["storey_m"], b["top"] - b["base"])
+    return rows, count
 
 
 def checks(polys, road, ter, builds):
@@ -257,10 +297,16 @@ def main(argv=None, root=cfgmod.ROOT):
         paint = [g for p, g in ds.shapes("markings") if p["color"] == color]
         arrays[f"paint_{color}_v"], arrays[f"paint_{color}_f"] = drape.surface(unary_union(paint), ter, PAINT)
     np.savez_compressed(out / "scene.npz", **arrays)
+    rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways)
+    dressed = facade.meshes(rows)
+    np.savez_compressed(out / "facade.npz", **{f"{m}_{k}": v for m, d in dressed.items() for k, v in d.items()})
+    signs.sheets(out)
+    made["on_walls"] = {m: len(d["v"]) // 4 for m, d in dressed.items()}
     made.update({"trees": len(trees), "planters": len(plants["planters"]), "green_m2": round(lawn.area), "water_m2": round(water.area), "bridges": bridge})
     found = checks(polys, road, ter, builds)
     found["buildings_in_viaduct"] = deck_clashes(deck, builds, polys) if deck else {}
     for b in builds:
+        b.pop("open_sides", None)
         b["volumes"] = [solid(v) for v in b["volumes"]]
     poles = [[p["pole_id"], g.x, g.y, float(ter.at([(g.x, g.y)])[0])] for p, g in ds.shapes("poles")]
     streets = [g for p, g in ds.shapes("road_links") if g.length > 20]
