@@ -526,7 +526,7 @@ def build(ws, center, out, log=print):
         code = "centre_dashed" if c["dashed"] else "centre_double_solid"
         prov = [ev("place", "nlsc/ortho", "yellow_line_traced", "inferred" if len(c["photos"]) > 1 else "low"),
                 ev("size", "K0040014", "article_181" if c["dashed"] else "article_165", "inferred")]
-        free = c["line"].difference(unary_union([*walks.get(c["way"], []), *crossings_of_roads]))
+        free = markings.smoothed(c["line"]).difference(unary_union([*walks.get(c["way"], []), *crossings_of_roads]))
         for piece in roads._lines(free):
             if piece.length > 3:
                 add(code, markings.draw_line(code, piece, rules), "photo", f"way:{c['way']}", prov)

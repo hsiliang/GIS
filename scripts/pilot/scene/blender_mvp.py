@@ -5,7 +5,8 @@
 
 Needs the files of export.py. --stills renders the middle frame of every shot; --shot renders all frames of one
 shot as PNG and skips those that exist, so an interrupted run continues. Saves mvp.blend beside the scene.
-Windows, wall and roof colours are an invented placeholder pattern, NOT what the real buildings look like.
+Roof colours come from the orthophoto. Windows, shop fronts and wall colours are an invented placeholder pattern,
+NOT what the real buildings look like.
 """
 import argparse
 import json
@@ -109,21 +110,26 @@ def plain(name, colour, scale, spread=0.35, rough=0.9):
     return m.done(m.scaled((*colour,), m.noise(scale, 1 - spread, 1 + spread)), rough)
 
 
-def wall(name, colours, windows):
+TILE = [(0.56, 0.52, 0.45), (0.50, 0.50, 0.48), (0.62, 0.60, 0.56), (0.47, 0.39, 0.33), (0.55, 0.47, 0.42), (0.40, 0.41, 0.41)]
+
+
+def wall(name, windows):
+    """Tiled wall in one of six invented colours per building, with or without an invented window grid."""
     m = Nodes(name)
     rnd = m.node("ShaderNodeObjectInfo").outputs["Random"]
-    base = m.scaled(m.choose(rnd, colours), m.noise(0.25, 0.75, 1.2))
+    base = m.scaled(m.choose(rnd, TILE), m.noise(0.25, 0.75, 1.2))
+    if not windows:
+        return m.done(base)
     uv = m.node("ShaderNodeSeparateXYZ")
     m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
     u, v = uv.outputs[0], uv.outputs[1]
-    if not windows:  # sheet metal: upright ribs
-        rib = m.math("PINGPONG", u, 0.15)
-        return m.done(m.scaled(base, m.math("ADD", m.math("MULTIPLY", rib, 1.6), 0.8)), 0.55, 0.2)
     storey = m.node("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="storey_m").outputs["Fac"]
     bay = m.math("DIVIDE", u, 3.1)
     row = m.math("DIVIDE", v, storey)
     bay_in, row_in = m.math("FRACT", bay), m.math("FRACT", row)
     pane = m.math("MULTIPLY", m.between(bay_in, 0.16, 0.84), m.between(row_in, 0.30, 0.80))
+    frame = m.math("MULTIPLY", m.between(bay_in, 0.14, 0.86), m.between(row_in, 0.27, 0.83))
+    middle = m.between(bay_in, 0.49, 0.51)
     upper = m.math("GREATER_THAN", row, 1.0)
     shop = m.math("MULTIPLY", m.between(bay_in, 0.06, 0.94), m.between(row, 0.0, 0.78))
     cell = m.node("ShaderNodeCombineXYZ")
@@ -133,67 +139,152 @@ def wall(name, colours, windows):
     m.put(each.inputs["Vector"], cell.outputs[0])
     glass = m.choose(each.outputs["Value"], [(0.035, 0.045, 0.05), (0.07, 0.09, 0.1), (0.16, 0.17, 0.17), (0.05, 0.07, 0.06)])
     front = m.choose(each.outputs["Value"], [(0.33, 0.34, 0.34), (0.1, 0.11, 0.12), (0.45, 0.44, 0.41), (0.2, 0.25, 0.28)])
-    is_pane, is_shop = m.math("MULTIPLY", pane, upper), m.math("MULTIPLY", shop, m.math("SUBTRACT", 1.0, upper))
+    slat = m.math("ADD", 0.8, m.math("MULTIPLY", m.math("PINGPONG", v, 0.06), 5.0))
+    is_pane = m.math("MULTIPLY", m.math("MULTIPLY", pane, upper), m.math("SUBTRACT", 1.0, middle))
+    is_shop = m.math("MULTIPLY", shop, m.math("SUBTRACT", 1.0, upper))
     line = m.math("GREATER_THAN", row_in, 0.96)
     colour = m.mix(m.math("MULTIPLY", line, 0.35), base, (0.12, 0.12, 0.12, 1))
-    colour = m.mix(is_shop, m.mix(is_pane, colour, glass), front)
+    colour = m.mix(m.math("MULTIPLY", frame, upper), colour, (0.30, 0.31, 0.31, 1))
+    colour = m.mix(is_shop, m.mix(is_pane, colour, glass), m.scaled(front, slat))
     return m.done(colour, m.math("SUBTRACT", 0.85, m.math("MULTIPLY", is_pane, 0.65)))
 
 
-def roof(name, colours, rough=0.9):
+def tinted(name, gain, spread, rough, ribs=False):
+    """Surface whose colour comes with the mesh (roof colour seen in the orthophoto)."""
     m = Nodes(name)
-    c = m.choose(m.node("ShaderNodeObjectInfo").outputs["Random"], colours)
-    return m.done(m.scaled(c, m.noise(0.35, 0.65, 1.3)), rough)
+    c = m.scaled(m.node("ShaderNodeVertexColor", layer_name="tint").outputs[0], m.noise(0.35, gain * (1 - spread), gain * (1 + spread)))
+    if ribs:
+        uv = m.node("ShaderNodeSeparateXYZ")
+        m.put(uv.inputs[0], m.node("ShaderNodeUVMap", uv_map="metres").outputs[0])
+        c = m.scaled(c, m.math("ADD", m.math("MULTIPLY", m.math("PINGPONG", uv.outputs[0], 0.2), 1.2), 0.85))
+    return m.done(c, rough)
+
+
+def leaves(name, lighter):
+    m = Nodes(name)
+    c = m.choose(m.node("ShaderNodeObjectInfo").outputs["Random"], [(0.045, 0.085, 0.022), (0.065, 0.105, 0.03), (0.035, 0.07, 0.025), (0.08, 0.11, 0.035)])
+    return m.done(m.scaled(c, m.noise(1.3, 0.55 + lighter, 1.45 + lighter, 6.0)), 0.9)
+
+
+def tree_meshes(mats, kinds=5):
+    """Crown radius 1, crown centre at height 0. Invented shapes: the photo gives places and sizes only."""
+    from mathutils import noise
+    out = []
+    for k in range(kinds):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0)
+        ob = bpy.context.object
+        me = ob.data
+        bpy.data.objects.remove(ob)
+        for v in me.vertices:
+            p = v.co.normalized()
+            lump = noise.noise(p * 2.1 + Vector((k * 7.3, 0, 0))) * 0.45 + noise.noise(p * 5.5 + Vector((0, k * 3.1, 0))) * 0.22
+            v.co = p * (0.95 + lump)
+            v.co.z *= 0.85
+        me.materials.append(mats["leaves"])
+        me.name = f"crown_{k}"
+        out.append(me)
+    return out
+
+
+def add_trees(data, mats, where):
+    crowns = tree_meshes(mats)
+    hedge = [m.copy() for m in crowns]
+    for m in hedge:
+        m.materials[0] = mats["hedge"]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=7, radius=1, depth=1)
+    ob = bpy.context.object
+    trunk = ob.data
+    bpy.data.objects.remove(ob)
+    trunk.materials.append(mats["bark"])
+    for i, (x, y, z, r, bed) in enumerate(data["trees"]):
+        kind, turn = i * 7 % len(crowns), i * 2.399
+        low = bed or r < 1.3
+        ob = bpy.data.objects.new(f"tree_{i:05d}", (hedge if low else crowns)[kind])
+        height = 0.45 * r if low else 1.2 + 1.35 * r  # of the crown centre above the ground, assumed
+        ob.location, ob.rotation_euler, ob.scale = (x, y, z + height), (0, 0, turn), (r, r, 0.75 * r if low else r)
+        ob["class"], ob["shape_assumed"] = "plant", True
+        where.objects.link(ob)
+        if not low:
+            t = bpy.data.objects.new(f"trunk_{i:05d}", trunk)
+            t.location, t.scale, t["class"] = (x, y, z + height / 2 - 0.2), (0.05 + 0.04 * r, 0.05 + 0.04 * r, height + 0.4), "plant"
+            where.objects.link(t)
 
 
 def materials():
-    tile = [(0.56, 0.52, 0.45), (0.50, 0.50, 0.48), (0.62, 0.60, 0.56), (0.47, 0.39, 0.33), (0.55, 0.47, 0.42), (0.40, 0.41, 0.41)]
-    sheet = [(0.42, 0.46, 0.48), (0.24, 0.36, 0.42), (0.55, 0.55, 0.52), (0.26, 0.38, 0.31)]
     return {
-        "wall": wall("wall_tile", tile, True), "sheet": wall("wall_sheet", sheet, False),
-        "roof": roof("roof_concrete", [(0.36, 0.36, 0.34), (0.30, 0.31, 0.30), (0.42, 0.40, 0.37), (0.22, 0.33, 0.27)]),
-        "sheet_roof": roof("roof_sheet", [(0.45, 0.47, 0.48), (0.16, 0.28, 0.38), (0.42, 0.20, 0.16), (0.20, 0.34, 0.27)], 0.5),
-        "far": plain("backdrop_wall", (0.46, 0.45, 0.43), 0.1, 0.15), "far_roof": plain("backdrop_roof", (0.34, 0.34, 0.33), 0.1, 0.2),
+        "wall": wall("wall_tile", True), "wall_plain": wall("wall_plain", False), "column": wall("column", False),
+        "sheet": tinted("wall_sheet", 0.85, 0.15, 0.6, True), "roof": tinted("roof_flat", 1.0, 0.25, 0.9),
+        "sheet_roof": tinted("roof_sheet", 1.0, 0.12, 0.5, True), "walk": plain("arcade_floor", (0.30, 0.28, 0.26), 1.5, 0.15, 0.6),
+        "tank": Nodes("steel_tank").done((0.55, 0.56, 0.57, 1), 0.3, 0.9),
         "road": plain("asphalt", (0.075, 0.075, 0.078), 0.6), "ground": plain("ground", (0.20, 0.195, 0.18), 0.15),
-        "beyond": plain("beyond", (0.30, 0.31, 0.30), 0.002, 0.1), "kerb": plain("kerb", (0.42, 0.42, 0.40), 1.0, 0.2), "white": plain("paint_white", (0.72, 0.72, 0.70), 2.0, 0.2, 0.7),
+        "beyond": plain("beyond", (0.30, 0.31, 0.30), 0.002, 0.1),
+        "green": plain("lawn", (0.075, 0.115, 0.035), 0.5, 0.4), "bed": plain("bed", (0.06, 0.09, 0.03), 1.0, 0.4),
+        "bedside": plain("bed_wall", (0.40, 0.40, 0.38), 1.0, 0.2), "water": Nodes("water").done((0.03, 0.045, 0.04, 1), 0.08),
+        "deck": plain("deck_concrete", (0.36, 0.36, 0.34), 0.3, 0.2), "deck_road": plain("deck_asphalt", (0.085, 0.085, 0.088), 0.6),
+        "wire": Nodes("wire").done((0.02, 0.02, 0.02, 1), 0.6),
+        "leaves": leaves("leaves", 0), "hedge": leaves("hedge", 0.2), "bark": plain("bark", (0.10, 0.075, 0.05), 3.0, 0.3),
+        "kerb": plain("kerb", (0.42, 0.42, 0.40), 1.0, 0.2), "white": plain("paint_white", (0.72, 0.72, 0.70), 2.0, 0.2, 0.7),
         "yellow": plain("paint_yellow", (0.68, 0.46, 0.06), 2.0, 0.2, 0.7), "pole": plain("pole_concrete", (0.38, 0.37, 0.35), 2.0, 0.15)}
 
 
 def add_building(b, mats, where):
-    ox, oy = b["rings"][0][0]
-    verts, faces, uvs, slots = [], [], [], []
-    for ring in b["rings"]:
-        run = 0.0
-        for (x, y), (p, q) in zip(ring, ring[1:] + ring[:1]):
-            n, length = len(verts), math.hypot(p - x, q - y)
-            verts += [(x - ox, y - oy, b["bottom"]), (p - ox, q - oy, b["bottom"]), (p - ox, q - oy, b["top"]), (x - ox, y - oy, b["top"])]
-            faces.append((n, n + 1, n + 2, n + 3))
-            lo, hi = b["bottom"] - b["base"], b["top"] - b["base"]
-            uvs += [(run, lo), (run + length, lo), (run + length, hi), (run, hi)]
-            slots.append(0)
-            run += length
-    for tri in b["roof"]:
-        n = len(verts)
-        verts += [(x - ox, y - oy, b["top"]) for x, y in tri]
-        faces.append((n, n + 1, n + 2))
-        uvs += [(0, 0)] * 3
-        slots.append(1)
+    ox, oy = b["volumes"][0]["rings"][0][0]
+    verts, faces, uvs, slots, tint, names = [], [], [], [], [], []
+
+    def slot(name):
+        if name not in names:
+            names.append(name)
+        return names.index(name)
+    for v in b["volumes"]:
+        colour, z0, z1 = (*(v["colour"] or (0.33, 0.33, 0.31)), 1.0), v["z0"], v["z1"]
+        w, r = slot(v["wall"]), slot(v["roof"])
+        for ring in v["rings"]:
+            run = 0.0
+            for (x, y), (p, q) in zip(ring, ring[1:] + ring[:1]):
+                n, length = len(verts), math.hypot(p - x, q - y)
+                verts += [(x - ox, y - oy, z0), (p - ox, q - oy, z0), (p - ox, q - oy, z1), (x - ox, y - oy, z1)]
+                faces.append((n, n + 1, n + 2, n + 3))
+                uvs += [(run, z0 - b["base"]), (run + length, z0 - b["base"]), (run + length, z1 - b["base"]), (run, z1 - b["base"])]
+                tint += [colour] * 4
+                slots.append(w)
+                run += length
+        (ax, ay), (bx, by) = max(zip(v["rings"][0], v["rings"][0][1:] + v["rings"][0][:1]), key=lambda e: math.dist(*e))
+        d = math.dist((ax, ay), (bx, by)) or 1.0
+        for tri in v["cap"]:
+            for z, order in ((z1, tri), (z0, tri[::-1])) if v["under"] else ((z1, tri),):
+                n = len(verts)
+                verts += [(x - ox, y - oy, z) for x, y in order]
+                faces.append((n, n + 1, n + 2))
+                uvs += [((x - ox) * (bx - ax) / d + (y - oy) * (by - ay) / d, 0.0) for x, y in order]  # ribs across the long side
+                tint += [colour] * 3
+                slots.append(r)
     me = bpy.data.meshes.new(b["id"])
     me.from_pydata(verts, [], faces)
     me.uv_layers.new(name="metres").data.foreach_set("uv", np.array(uvs, np.float32).ravel())
-    high = b["top"] - b["base"]
-    light = b["structure"] == "metal" or (b["floors"] is None and high < 6)
-    for key in (("far", "far_roof") if not b["area"] else ("sheet", "sheet_roof") if light else ("wall", "roof")):
-        me.materials.append(mats[key])
+    me.color_attributes.new("tint", "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.array(tint, np.float32).ravel())
+    for name in names:
+        me.materials.append(mats[name])
     me.polygons.foreach_set("material_index", slots)
     ob = bpy.data.objects.new(b["id"], me)
     ob.location = (ox, oy, 0)
-    floors = b["floors"] or max(1, round(high / 3.2))
-    # A wrong storey count must not stretch the windows.
-    ob["storey_m"] = high / floors if 2.4 <= high / floors <= 6 else high / max(1, round(high / 3.2))
+    ob["storey_m"] = b["storey_m"]
     ob["class"], ob["building_id"], ob["height_from"] = "building", b["id"], b["height_from"] or ""
-    ob["height_confidence"] = b["height_confidence"] or ""
+    ob["height_confidence"], ob["volumes_from"] = b["height_confidence"] or "", ",".join(sorted({v["why"] for v in b["volumes"]}))
     where.objects.link(ob)
+
+
+def add_tanks(buildings, mats, where):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.55, depth=1.5)
+    ob = bpy.context.object
+    me = ob.data
+    bpy.data.objects.remove(ob)
+    me.name = "water_tank"
+    me.materials.append(mats["tank"])
+    for b in buildings:
+        for x, y, z in b["tanks"]:
+            ob = bpy.data.objects.new("tank_" + b["id"], me)
+            ob.location, ob["class"], ob["assumed"] = (x, y, z + 1.05), "water_tank", True
+            where.objects.link(ob)
 
 
 def sky(scene):
@@ -224,7 +315,8 @@ def build(folder):
         bpy.data.objects.remove(ob)
     mats = materials()
     base, near, far, poles = (collection(n) for n in ("ground", "buildings", "backdrop", "poles"))
-    for name, mat, smooth in (("ground", "ground", True), ("road", "road", True), ("kerb", "kerb", False),
+    for name, mat, smooth in (("ground", "ground", True), ("road", "road", True), ("kerb", "kerb", False), ("green", "green", True),
+                              ("water", "water", True), ("bed", "bed", True), ("bedside", "bedside", False),
                               ("paint_white", "white", True), ("paint_yellow", "yellow", True)):
         ob = mesh_object(name, arr[f"{name}_v"], arr[f"{name}_f"], mats[mat], base, smooth)
         ob["class"] = name
@@ -232,8 +324,23 @@ def build(folder):
     mid = (arr["ground_v"][:, :2].min(0) + arr["ground_v"][:, :2].max(0)) / 2
     ob = mesh_object("beyond", [(mid[0] + 20000 * x, mid[1] + 20000 * y, low) for x, y in ring], [tuple(range(64))], mats["beyond"], base)
     ob["class"] = "beyond"  # no data out there: a plain disc up to the horizon
+    if "deck_v" in arr:
+        ob = mesh_object("viaduct", arr["deck_v"], arr["deck_f"], mats["deck"], base)
+        ob.data.materials.append(mats["deck_road"])
+        ob.data.polygons.foreach_set("material_index", arr["deck_top"].astype(np.int32))
+        ob["class"] = "viaduct"
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.9, depth=1)
+        pier = bpy.context.object.data
+        bpy.data.objects.remove(bpy.context.object)
+        pier.materials.append(mats["deck"])
+        for i, (x, y, z0, z1) in enumerate(data["piers"]):
+            ob = bpy.data.objects.new(f"pier_{i:03d}", pier)
+            ob.location, ob.scale, ob["class"], ob["assumed"] = (x, y, (z0 + z1) / 2), (1, 1, z1 - z0), "pier", True
+            base.objects.link(ob)
+    add_trees(data, mats, collection("plants"))
     for b in data["buildings"]:
         add_building(b, mats, near if b["area"] else far)
+    add_tanks(data["buildings"], mats, near)
     h, r = data["pole"]["height"], data["pole"]["radius"]
     ring = [(math.cos(a), math.sin(a)) for a in (2 * math.pi * i / 10 for i in range(10))]
     v = [(r * x, r * y, -0.3) for x, y in ring] + [(0.65 * r * x, 0.65 * r * y, h) for x, y in ring]
@@ -245,6 +352,16 @@ def build(folder):
         ob = bpy.data.objects.new(pid, me)
         ob.location, ob["class"], ob["height_assumed"] = (x, y, z), "pole", True
         poles.objects.link(ob)
+    cu = bpy.data.curves.new("wires", "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", 0.014, 0
+    for path in data["wires"]:
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(path) - 1)
+        sp.points.foreach_set("co", np.array([(*p, 1.0) for p in path], np.float32).ravel())
+    cu.materials.append(mats["wire"])
+    ob = bpy.data.objects.new("wires", cu)
+    ob["class"], ob["inferred"] = "wire", True
+    poles.objects.link(ob)
     sky(scene)
     return data
 
@@ -283,7 +400,7 @@ def main():
     s.render.image_settings.file_format = "PNG"
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.view_settings.exposure = -0.25
+    s.view_settings.exposure = 0.0
     cams = {shot["name"]: (camera(shot, data["fps"]), len(shot["keys"])) for shot in data["shots"]}
     first = next(iter(cams.values()))
     s.camera, s.frame_end = first

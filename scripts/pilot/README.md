@@ -42,6 +42,7 @@
 | `pilot_local.json` | 舊專案資料夾、基準值、行政區、區域圖層代碼（`tile_layers`） | `schemas/local_settings` |
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
+| `arcade_streets.json` | 影片看得到騎樓的路名與依據 | `scene/export.py` |
 | `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
 | `official_heights_i3s.csv` | 由 `scripts/i3s_heights.py` 產生的官方 LOD1 樓高，格式同上 | `schemas/official_heights` |
 | `road_answers.json` | 使用者對路段的判定 | `vector/road_class.py` 的 `apply_answers` |
@@ -116,5 +117,10 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - `drape.py` 把路面、地面、標線沿地形三角網切開，所以貼地且相鄰圖層不會裂開。
 - `export.py` 同時檢查關卡 G1（壓到道路）、G2（互相重疊）、G4（懸空），寫進 `scene.json` 的 `checks`。
 - 鏡頭路徑是資料（`scene.json` 的 `shots`），同一路徑可換風格重算。重新匯出後要先清掉舊的影格，否則會被當成已完成。
-- **假設值：** 路緣高 0.12 m、電桿高 10 m；窗戶、牆色、屋頂色都是示意圖樣，不是真實外觀。
-- **還沒有：** 騎樓、裙樓與塔樓分段、屋突、高架橋、電線、號誌標誌、植栽。正式範圍外的建物只是灰色背景。
+- **量體（`massing.py`、`roofs.py`）：** 裙樓與塔樓、樓梯間取自 1/1000 圖的樓層分區；頂樓加蓋取自正射影像的屋頂顏色，或官方層數比地圖多一層。每個量體的 `why` 記錄依據：`map`、`photo`、`count`（只有層數，沒看到）、`street`（影片）、`assumed`。
+- **騎樓：** 只做在 `local/arcade_streets.json` 列出的路（影片看得到騎樓者）；其他路不做，也不代表沒有。
+- **植栽與水面（`green.py`）：** 綠地、樹林、分隔島由正射影像的顏色與粗糙度判斷，水面取自 OSM。樹的位置是樹林內撒點，不是逐棵定位。
+- **高架（`decks.py`）：** 走向取自 OSM，高程由 1/1000 圖印在橋面上的標高點解出，標高點之間是平滑推估；橋墩位置是推估。另查建物是否插進橋面（`buildings_in_viaduct`）。
+- **電線（`wires.py`）：** 同街同側、相距 12 至 55 m 且中間沒有房子的電桿才相連，接法是推論。
+- **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、牆色、水塔與樹形都是示意，不是真實外觀。
+- **還沒有：** 號誌標誌、車道線、招牌、冷氣與鐵窗、真實立面材質。正式範圍外的建物只是背景。

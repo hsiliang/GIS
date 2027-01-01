@@ -172,6 +172,30 @@ def _sub(line, a, b):
     return substring(line, a, b)
 
 
+def smoothed(line, sigma=6.0, step=1.0, most=0.6):
+    """The same line without kinks: a painted line bends gently, a traced one has corners. Ends stay; no point
+    moves more than about `most` metres. Where the full width would move it further, the width shrinks there:
+    cutting the movement off instead would keep the kink."""
+    if line.length < 3 * sigma:
+        return line
+    n = max(2, round(line.length / step))
+    p = np.array([line.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)])
+    k = min(n, math.ceil(3 * sigma / step))
+    far = np.vstack([2 * p[0] - p[k:0:-1], p, 2 * p[-1] - p[-2:-k - 2:-1]])  # point mirror: the ends do not move
+    apart = (np.arange(-k, k + 1) * step)[None]
+    near = np.arange(n + 1)[:, None] + np.arange(2 * k + 1)[None]
+
+    def blur(widths):
+        w = np.exp(-0.5 * (apart / widths[:, None]) ** 2)
+        return (far[near] * (w / w.sum(1, keepdims=True))[:, :, None]).sum(1)
+    fits = np.full(n + 1, 0.3)
+    for s in sigma * np.array([0.1, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0]):
+        fits = np.where(np.hypot(*(blur(np.full(n + 1, s)) - p).T) <= most, s, fits)
+    low = np.pad(fits, k, mode="edge")[near].min(1)
+    even = np.pad(low, k, mode="edge")[near].mean(1)
+    return LineString(blur(np.minimum(even, sigma))).simplify(0.004)
+
+
 def draw_line(code, line, table=None):
     """Polygons of a lengthwise marking along its middle line, from data/standards."""
     m = standards.marking(code, table)
