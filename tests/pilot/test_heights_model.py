@@ -27,6 +27,15 @@ class Merge(unittest.TestCase):
     def test_one_family_is_one_witness(self):
         self.assertEqual(hm.merge([hm.candidate("video", 15), hm.candidate("relief", 15.2)])["confidence"], "medium")
 
+    def test_the_register_contradicts_but_never_confirms_storeys(self):
+        c = hm.candidate
+        r = hm.merge([c("floors", 13), c("register", 13.1)])
+        self.assertEqual((r["source"], r["confidence"], r["agree"]), ("floors", "medium", []))
+        r = hm.merge([c("floors", 13), c("register", 26)])
+        self.assertEqual((r["height"], r["confidence"], r["review"]), (13.0, "conflict", True))
+        self.assertEqual(hm.merge([c("default", 3.5), c("register", 16)])["source"], "register")
+        self.assertEqual(hm.merge([c("video", 12), c("register", 13)])["confidence"], "high")
+
     def test_limit_is_the_wider_of_3_m_and_10_percent(self):
         self.assertFalse(hm.apart(50, 54.9))
         self.assertTrue(hm.apart(12, 15.5))

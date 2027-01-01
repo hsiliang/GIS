@@ -74,16 +74,28 @@ def relief_heights(relief, parts, shapes, least_part=0.25, least_building=0.5):
     return out
 
 
+REGISTER = "local/official_heights_i3s.csv"  # written by scripts/i3s_heights.py
+
+
 def height_order(cands, relief, sure=1.5, share=0.25):
     """The usual order of the sources, except that a roof measurement that is not very clear and far from the
     storeys on the map does not win against them: it may have caught another edge. Both stay in the record, and
-    the building goes on the review list."""
+    the building goes on the review list.
+    The same holds when two separate storey counts (1/1000 map and NLSC register) agree and the lean is far from both."""
     by = {c["source"]: c["value"] for c in cands}
     order = list(height_model.ORDER)
     if relief and "relief" in by and "floors" in by and relief["clear"] < sure and \
             abs(by["relief"] - by["floors"]) > max(height_model.REVIEW_M, share * by["floors"]):
         order.remove("relief")
         order.insert(order.index("floors") + 1, "relief")
+    elif {"relief", "floors", "register"} <= set(by) and not height_model.apart(by["floors"], by["register"]) and \
+            all(height_model.apart(by["relief"], by[k]) for k in ("floors", "register")):
+        order.remove("relief")
+        order.insert(order.index("floors") + 1, "relief")
+    if any(c.get("more_storeys", 0) >= 3 for c in cands):
+        # The map then read a podium or a house since replaced: measured roofs side with the register (2024).
+        order.remove("register")
+        order.insert(order.index("floors"), "register")
     return tuple(order)
 
 
@@ -120,7 +132,7 @@ def storey_height(floors, structure, table, each, fh):
     return round(fh.estimate(floors, structure)[0], 2), "permits_of_the_city"
 
 
-def height_candidates(props, row, relief, official, storeys, sigma, video=None):
+def height_candidates(props, row, relief, official, storeys, sigma, video=None, register=None):
     out, how = [], row["height_from"]
     if official:
         out.append(height_model.candidate("official", official["height_m"]))
@@ -133,6 +145,13 @@ def height_candidates(props, row, relief, official, storeys, sigma, video=None):
     floors = main_floors(row["parts"]) or (props["floors"] if how == "from_floors" else None)
     if floors:
         out.append(height_model.candidate("floors", storeys(floors, props["structure"])[0]))
+    if register:
+        # Where the register has one storey more than the map, measured roofs are only about 1.3 m higher, not a
+        # storey: probably a house built on part of the roof. The main roof then is that of the map's storeys.
+        n = register.get("floors")
+        extra = bool(n and floors and n - floors == 1)
+        out.append(height_model.candidate("register", storeys(floors if extra else n, props["structure"])[0] if n else register["height_m"],
+                                          rooftop=extra, more_storeys=n - floors if n and floors else 0))
     if how in ("neighbours", "default"):
         out.append(height_model.candidate(how, props["height"]))
     return out
@@ -362,12 +381,14 @@ def build(ws, center, out, log=print):
         return storey_height(floors, structure, table_here, each, fh)
     csv_file = ws.root / "local/official_heights.csv"
     official, remarks = official_heights.read(csv_file, set(old)) if csv_file.exists() else ({}, [])
-    cands = {b: height_candidates(props[b], table[b], relief.get(b), official.get(b), storeys, sigma, video.get(b)) for b in old}
+    register_file = ws.root / REGISTER
+    register, register_remarks = official_heights.read(register_file, set(old)) if register_file.exists() else ({}, [])
+    cands = {b: height_candidates(props[b], table[b], relief.get(b), official.get(b), storeys, sigma, video.get(b), register.get(b)) for b in old}
     merged = {b: height_model.merge(c, height_order(c, relief.get(b))) for b, c in cands.items()}
 
     source_of = {"official": ("official_3d_viewer", "read_by_a_person"), "video": ("own_drone_video", "roof_points_of_the_reconstruction"), "relief": ("nlsc/ortho", "lean_in_several_flights"),
                  "permit": ("building_permits", "address_match"), "osm": ("osm", "height_tag"),
-                 "floors": ("nlsc/topo1k", "storeys_times_usual_height"), "neighbours": ("none", "median_of_joined_buildings"),
+                 "floors": ("nlsc/topo1k", "storeys_times_usual_height"), "register": ("nlsc/i3s", "lod1_from_storeys"), "neighbours": ("none", "median_of_joined_buildings"),
                  "default": ("none", "default_value")}
     beside = first.edge_neighbours(new, {b: b for b in new})
     feats = []
@@ -386,6 +407,7 @@ def build(ws, center, out, log=print):
         feats.append(feature(new[b], **{**p, "floors": floors, "height": m["height"], "provenance": prov, "edge_neighbours": beside[b]}))
         changes["buildings"][b] = {
             "outline": squared[b], "height_before": p["height"], "height_after": m["height"], "height": m,
+            "rooftop_storey": any(c.get("rooftop") for c in cands[b]),
             "candidates": {c["source"]: c["value"] for c in cands[b]}, "relief": relief.get(b)}
 
     log("road surface ...")
@@ -549,6 +571,7 @@ def build(ws, center, out, log=print):
         "height_pairs": {f"{a}->{b}": {"n": len(v), "median": round(float(np.median(v)), 2), "median_abs": round(float(np.median(np.abs(v))), 2),
                                        "p90_abs": round(float(np.percentile(np.abs(v), 90)), 2)} for (a, b), v in sorted(apart.items())},
         "storey_table": table_here, "storey_height_video": each, "official_readings": len(official), "official_remarks": remarks,
+        "register_readings": len(register), "rooftop_storeys": sum(c["rooftop_storey"] for c in changes["buildings"].values()), "register_remarks": register_remarks,
         "links": links, "links_not_joined": Counter(e["why"] for e in explained),
         "gaps_on_survey_map": Counter(f"{g['decision']}:{g['survey_map']}" for g in gaps if "survey_map" in g),
         "road_classes": class_summary, "pole_shift": [round(v, 2) for v in shift], "poles": Counter(r["decision"] for r in placed),
@@ -575,7 +598,7 @@ def steps(ws, center, log=print):
     inputs = [base / "current" / f for f in ("dataset.json", "buildings.geojson", "road_surface.geojson", "extra/building_table.json",
                                              "extra/building_parts.geojson", "extra/road_gaps.json", "extra/road_fills.geojson")]
     inputs += [ws.raw / f for f in ("osm/osm.json", "building_permits/permits.csv", "taipower_poles/poles.csv")]
-    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.root / "local/official_heights.csv", ws.root / "local/road_answers.json") if p.exists()]
+    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/road_answers.json") if p.exists()]
     inputs += sorted((ws.raw / "nlsc/landuse_traffic").glob("block_*.json"))
     code = (height_model, heights, markings, paint_sites, passage, poles, regularize, road_class, roads, official_heights, standards, first)
     made = Step("layers/refine", lambda ctx: build(ws, center, out, log), [out / "dataset.json", out / "extra/summary.json", out / "extra/changes.json"],

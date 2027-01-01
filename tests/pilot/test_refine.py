@@ -58,6 +58,28 @@ class Heights(unittest.TestCase):
         c[0]["value"] = 16.0
         self.assertEqual(refine.height_model.merge(c, refine.height_order(c, {"clear": 0.4}))["source"], "relief")
 
+    def test_the_register_counts_storeys_and_two_counts_outvote_a_lean(self):
+        props = {"height": 3.5, "floors": None, "structure": None}
+        row, storeys = {"height_from": "default", "parts": {}}, lambda f, s: (f * 3.0, "x")
+        c = refine.height_candidates(props, row, None, None, storeys, 1.0, None, {"height_m": 16.4, "floors": 5})
+        self.assertEqual({x["source"]: x["value"] for x in c}, {"register": 15, "default": 3.5})
+        c = refine.height_candidates(props, row, None, None, storeys, 1.0, None, {"height_m": 16.4})
+        self.assertEqual(c[0]["value"], 16.4)
+        row["parts"] = {"4": 0.9}
+        c = refine.height_candidates(props, row, None, None, storeys, 1.0, None, {"height_m": 16.4, "floors": 5})
+        self.assertEqual([(x["value"], x["rooftop"]) for x in c if x["source"] == "register"], [(12, True)])
+        self.assertFalse(refine.height_model.merge(c, refine.height_order(c, None))["review"])
+        row["parts"] = {"1": 0.9}
+        c = refine.height_candidates(props, row, None, None, storeys, 1.0, None, {"height_m": 42, "floors": 13})
+        got = refine.height_model.merge(c, refine.height_order(c, None))
+        self.assertEqual((got["source"], got["height"], got["review"]), ("register", 39, True))
+        k = refine.height_model.candidate
+        c, clear = [k("relief", 60), k("floors", 15), k("register", 16)], {"clear": 3.0}
+        got = refine.height_model.merge(c, refine.height_order(c, clear))
+        self.assertEqual((got["source"], got["review"]), ("floors", True))
+        c[2]["value"] = 58.0
+        self.assertEqual(refine.height_model.merge(c, refine.height_order(c, clear))["source"], "relief")
+
     def test_scale_comes_from_the_video_if_there_is_enough(self):
         items = [{"kind": "part", "key": i} for i in range(8)]
         result = [{"height": 22.0, "clear": 2.0, "at_limit": False}] * 8

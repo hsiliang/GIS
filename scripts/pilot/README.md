@@ -24,6 +24,8 @@
 .venv/bin/python scripts/pilot/refine.py clip             # 裁到正式範圍 -> layers/refined_area
 .venv/bin/python scripts/pilot/refine.py answers          # 道路分類與使用者答案的一致程度
 .venv/bin/python scripts/pilot/holdout_relief.py          # 檢核角點去除高樓位移（不改凍結檔）
+.venv/bin/python -I scripts/i3s_heights.py                # 官方樓高（NLSC I3S，節點 406、801；有快取）
+.venv/bin/python scripts/pilot/scene/export.py            # 圖層 -> Blender 用的場景檔（data/local/p1/scenes/mvp）
 .venv/bin/python scripts/pilot/footage/drone.py frames M1   # 空拍影片；其餘步驟見 docs/07-video-route.md
 .venv/bin/python scripts/pilot/media_inventory.py         # 只讀 local/media_sources.json 列出的檔案
 .venv/bin/python scripts/pilot/check_privacy.py           # 另有 --staged、--history
@@ -41,6 +43,7 @@
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
 | `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
+| `official_heights_i3s.csv` | 由 `scripts/i3s_heights.py` 產生的官方 LOD1 樓高，格式同上 | `schemas/official_heights` |
 | `road_answers.json` | 使用者對路段的判定 | `vector/road_class.py` 的 `apply_answers` |
 
 ## 設計重點
@@ -92,7 +95,7 @@
 | 項目 | 做法 | 程式 |
 |---|---|---|
 | 輪廓方正化 | 只對「夾角小到地圖分不出來」的邊轉正；每個頂點最多移 0.30 m；鄰棟共用頂點，所以不會裂開 | `vector/regularize.py` |
-| 樓高 | 每個來源各出一個候選值，取排序最前者，其他只用來佐證或示警：官方讀值、空拍、正射影像傾斜、建照、OSM、樓層 | `vector/height_model.py` |
+| 樓高 | 每個來源各出一個候選值，取排序最前者，其他只用來佐證或示警：官方網頁人工讀值、空拍、正射影像傾斜、建照、OSM、樓層、官方 I3S 樓高（`register`）。I3S 樓高是層數推算值，與「樓層」同一家族：可以示警，不能互相佐證 | `vector/height_model.py` |
 | 正射影像傾斜 | 同一屋頂在不同航次會往不同方向偏，偏移量與樓高成正比，可同時解出樓高與真實平面位置 | `vector/relief.py` |
 | 電桿 | 用 1/1000 圖的電桿符號定位，台電資料只提供「有哪些桿」 | `vector/poles.py` |
 | 道路分類 | 國土利用調查第 3 類決定是不是道路；其他圖資只決定是哪一種路 | `vector/road_class.py` |
@@ -100,3 +103,18 @@
 | 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py` |
 
 輸出 `layers/refined/`：`buildings`、`road_surface`、`poles`、`markings`、`road_links`，以及 `extra/` 的 `changes.json`、`height_review.json`（來源互相矛盾的樓高）、`links_not_joined.json`、`road_widths.json`、`crossings.json`、`summary.json`。
+
+## 第一版場景（MVP，`scene/`）
+
+```sh
+.venv/bin/python scripts/pilot/scene/export.py
+B=/Applications/Blender.app/Contents/MacOS/Blender
+$B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/local/p1/scenes/mvp --out data/local/p1/renders/mvp --stills
+$B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/local/p1/scenes/mvp --out data/local/p1/renders/mvp --shot orbit   # 另有 avenue、street；可中斷續跑
+```
+
+- `drape.py` 把路面、地面、標線沿地形三角網切開，所以貼地且相鄰圖層不會裂開。
+- `export.py` 同時檢查關卡 G1（壓到道路）、G2（互相重疊）、G4（懸空），寫進 `scene.json` 的 `checks`。
+- 鏡頭路徑是資料（`scene.json` 的 `shots`），同一路徑可換風格重算。重新匯出後要先清掉舊的影格，否則會被當成已完成。
+- **假設值：** 路緣高 0.12 m、電桿高 10 m；窗戶、牆色、屋頂色都是示意圖樣，不是真實外觀。
+- **還沒有：** 騎樓、裙樓與塔樓分段、屋突、高架橋、電線、號誌標誌、植栽。正式範圍外的建物只是灰色背景。

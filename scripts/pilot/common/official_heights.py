@@ -3,7 +3,8 @@
     building_id,height_m,read_on,note
     P1-B00001,17.4,2026-12-28,
 
-Only a person's readings come in here; nothing in this project fetches that website. A bad line stops the
+local/official_heights_i3s.csv has the same form but is written by scripts/i3s_heights.py from the free NLSC
+service; it goes into the height model as "register", not as a person's reading. A bad line stops the
 import with its line number, because a silently skipped reading would look like a missing building.
 """
 import csv
@@ -12,7 +13,7 @@ import datetime
 from .schema import SchemaError, validate
 
 NAMES = {"building_id": "building_id", "building id": "building_id", "height_m": "height_m", "height m": "height_m",
-         "read_on": "read_on", "date read": "read_on", "note": "note"}
+         "read_on": "read_on", "date read": "read_on", "note": "note", "floors": "floors"}
 NEEDED = ("building_id", "height_m", "read_on")
 
 
@@ -24,7 +25,7 @@ def read(path, known=None, today=None):
         rows = csv.reader(f)
         head = [NAMES.get(h.strip().lower()) for h in next(rows, [])]
         if None in head or len(set(head)) != len(head) or not set(NEEDED) <= set(head):
-            raise SchemaError("official heights: the header must be building_id,height_m,read_on[,note]")
+            raise SchemaError("official heights: the header must be building_id,height_m,read_on[,floors][,note]")
         out, remarks = {}, []
         for line, cells in enumerate(rows, 2):
             if not any(c.strip() for c in cells):
@@ -34,9 +35,11 @@ def read(path, known=None, today=None):
             r = {k: c.strip() for k, c in zip(head, cells) if c.strip()}
             try:
                 r["height_m"] = float(r.get("height_m", ""))
+                if "floors" in r:
+                    r["floors"] = int(r["floors"])
                 day = datetime.date.fromisoformat(r.get("read_on", ""))
             except ValueError:
-                raise SchemaError(f"official heights line {line}: height or date is not readable") from None
+                raise SchemaError(f"official heights line {line}: height, floors or date is not readable") from None
             try:
                 validate([r], "official_heights")
             except SchemaError as e:

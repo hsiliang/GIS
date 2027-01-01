@@ -11,15 +11,18 @@ the others only confirm it or contradict it. Nothing is averaged, so every heigh
   permit     permit      height in the building-permit record of the same address
   osm        osm         height tag in OpenStreetMap
   floors     floors      storeys on the 1/1000 map times the usual storey height of the city
+             register    storey count of the NLSC 3D service (scripts/i3s_heights.py) times the storey height here.
+                         Its own BUILD_H is storeys times about 3.27 m, no measurement, and lies 1 to 2 m
+                         above measured roofs; it is used only where the service gives no storeys
   none       neighbours  median of the joined buildings
              default     nothing known
 """
 import math
 
-ORDER = ("official", "video", "relief", "permit", "osm", "floors", "neighbours", "default")
-FAMILY = {"official": "official", "video": "photo", "relief": "photo", "permit": "permit", "osm": "osm", "floors": "floors",
+ORDER = ("official", "video", "relief", "permit", "osm", "floors", "register", "neighbours", "default")
+FAMILY = {"official": "official", "video": "photo", "relief": "photo", "permit": "permit", "osm": "osm", "floors": "floors", "register": "floors",
           "neighbours": "none", "default": "none"}
-SIGMA = {"official": 1.5, "video": 0.5, "relief": 2.0, "permit": 1.0, "osm": 3.0, "floors": 2.5, "neighbours": 5.0, "default": 6.0}
+SIGMA = {"official": 1.5, "video": 0.5, "relief": 2.0, "permit": 1.0, "osm": 3.0, "floors": 2.5, "register": 3.0, "neighbours": 5.0, "default": 6.0}
 REVIEW_M, REVIEW_SHARE = 3.0, 0.10  # docs/04, gate G3: more than 3 m or 10 % apart is looked at by a person
 
 
@@ -42,6 +45,7 @@ def merge(candidates, order=ORDER):
 
     confidence  high      two families with real evidence agree, and none contradicts
                 medium    one family with real evidence, nothing contradicts
+                          (two sources of one family cannot confirm each other, but they can contradict)
                 conflict  sources with real evidence contradict each other (review is True)
                 low       only neighbours or a default value
     """
@@ -51,8 +55,8 @@ def merge(candidates, order=ORDER):
         raise ValueError("one candidate per source")
     ranked = sorted(candidates, key=lambda c: order.index(c["source"]))
     top = ranked[0]
-    others = [c for c in ranked[1:] if FAMILY[c["source"]] not in ("none", FAMILY[top["source"]])]
-    agree = [c for c in others if not apart(c["value"], top["value"])]
+    others = [c for c in ranked[1:] if FAMILY[c["source"]] != "none"]
+    agree = [c for c in others if FAMILY[c["source"]] != FAMILY[top["source"]] and not apart(c["value"], top["value"])]
     differ = [{"source": c["source"], "value": c["value"], "difference": round(c["value"] - top["value"], 2)}
               for c in others if apart(c["value"], top["value"])]
     if FAMILY[top["source"]] == "none":
