@@ -29,6 +29,7 @@
 .venv/bin/python scripts/pilot/footage/drone.py frames M1   # 空拍影片；其餘步驟見 docs/07-video-route.md
 .venv/bin/python scripts/pilot/footage/street.py 重建資料夾 錨點.json   # 步行影片量對街立面高度，見 docs/07 §5
 .venv/bin/python scripts/pilot/footage/fronts.py 重建資料夾                # 對街立面拉正成平面圖，讀牆色（street.py 之後跑）
+.venv/bin/python scripts/pilot/footage/street_floor.py 重建資料夾          # 步行影片的路面俯視拼圖，供判讀標線
 .venv/bin/python scripts/pilot/media_inventory.py         # 只讀 local/media_sources.json 列出的檔案
 .venv/bin/python scripts/pilot/check_privacy.py           # 另有 --staged、--history
 .venv/bin/python -m unittest discover -s tests -t .       # 測試
@@ -44,6 +45,7 @@
 | `pilot_local.json` | 舊專案資料夾、基準值、行政區、區域圖層代碼（`tile_layers`） | `schemas/local_settings` |
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
+| `paint_seen.json` | 人工從影像讀到的標線位置 | `refine.py build` |
 | `arcade_streets.json` | 影片看得到騎樓的路名與依據 | `scene/export.py` |
 | `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
 | `official_heights_i3s.csv` | 由 `scripts/i3s_heights.py` 產生的官方 LOD1 樓高，格式同上 | `schemas/official_heights` |
@@ -103,7 +105,7 @@
 | 電桿 | 用 1/1000 圖的電桿符號定位，台電資料只提供「有哪些桿」 | `vector/poles.py` |
 | 道路分類 | 國土利用調查第 3 類決定是不是道路；其他圖資只決定是哪一種路 | `vector/road_class.py` |
 | 斷路判定 | 在 1/1000 圖上找不穿牆的通路，不用 OSM 自證 | `vector/passage.py` |
-| 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py` |
+| 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py`、`paint_lanes.py`、`paint_shapes.py`、`paint_plan.py` |
 
 輸出 `layers/refined/`：`buildings`、`road_surface`、`poles`、`markings`、`road_links`，以及 `extra/` 的 `changes.json`、`height_review.json`（來源互相矛盾的樓高）、`links_not_joined.json`、`road_widths.json`、`crossings.json`、`summary.json`。
 
@@ -125,5 +127,6 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - **高架（`decks.py`）：** 走向取自 OSM，高程由 1/1000 圖印在橋面上的標高點解出，標高點之間是平滑推估；橋墩位置是推估。另查建物是否插進橋面（`buildings_in_viaduct`）。
 - **電線（`wires.py`）：** 同街同側、相距 12 至 55 m 且中間沒有房子的電桿才相連，接法是推論。
 - **立面（`facade.py`、`signs.py`）：** 依牆面朝向分成臨路、後側、貼鄰三種，各自配窗、鐵窗、冷氣、雨遮、鐵捲門、店面與招牌。比例由步行影片 47 棟拉正立面目視統計；有拍到的棟取用影片牆色，其餘由同一組顏色抽選。每一扇窗、每一塊招牌的位置都是推估，招牌只寫通用行業名，不用真實店名。
+- **號誌（`vector/signals.py`）：** 有號誌的路口取自 OSM，桿位依法規推定，燈號是固定的示意狀態。
 - **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、多數牆色、水塔與樹形都是示意，不是真實外觀。
-- **還沒有：** 號誌標誌、車道線、逐棟核對的窗戶與店面。正式範圍外的建物只是背景。
+- **還沒有：** 標誌、行人號誌、逐棟核對的窗戶與店面。正式範圍外的建物只是背景。

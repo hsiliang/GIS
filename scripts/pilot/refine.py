@@ -35,7 +35,8 @@ from pilot.common.crs import load_center, to_tm2
 from pilot.common.dataset import Dataset, feature, require_private
 from pilot.common.runner import Runner, Step
 from pilot.common.state import JobStore
-from pilot.vector import (height_model, heights, markings, paint_sites, passage, poles, regularize, road_class, roads)
+from pilot.vector import (height_model, heights, markings, paint_lanes, paint_plan, paint_shapes, paint_sites, passage, poles, regularize,
+                          road_class, roads)
 from pilot.vector.classes import topo_masks
 
 ev = first.evidence
@@ -179,9 +180,10 @@ def follow_buildings(road, old, new, near=0.45):
     moved = moved_corners(old, new)
     solid = unary_union(list(new.values()))
     was = unary_union(list(old.values()))
-    touched = unary_union([Point(p) for p in moved]).buffer(60) if moved else Polygon()
+    places = shapely.STRtree(shapely.points(np.array(list(moved), float).reshape(-1, 2)))
+    touched = lambda c: len(places.query(Point(c), predicate="dwithin", distance=60)) > 0  # noqa: E731
     edge, before = solid.boundary, was.boundary
-    for g in (edge, before, touched, solid):
+    for g in (edge, before, solid):
         shapely.prepare(g)
 
     def ring(r):
@@ -190,7 +192,7 @@ def follow_buildings(road, old, new, near=0.45):
             c = tuple(c[:2])
             if c in moved:
                 c = moved[c]
-            elif touched.contains(Point(c)) and before.dwithin(Point(c), 0.02) and not edge.dwithin(Point(c), 1e-6):
+            elif before.dwithin(Point(c), 0.02) and touched(c) and not edge.dwithin(Point(c), 1e-6):
                 q = shapely.ops.nearest_points(edge, Point(c))[0]
                 if math.dist((q.x, q.y), c) <= near:
                     c = (q.x, q.y)
@@ -492,18 +494,20 @@ def build(ws, center, out, log=print):
     nodes = [(e["id"], Point(to_tm2(e["lon"], e["lat"])[0] - ds.offset[0], to_tm2(e["lon"], e["lat"])[1] - ds.offset[1]), e.get("tags", {}))
              for e in read_json(ws.raw / "osm/osm.json")["elements"] if e["type"] == "node" and e.get("tags", {}).get("highway") == "crossing"]
     nodes = [n for n in nodes if frame.contains(n[1])]
-    crossings = paint_sites.crosswalks(nodes, wide_ways, photos_w, road)
     use = Counter(n for w in ground for n in set(w.nodes))
     junctions = {n for n, k in use.items() if k > 1} - {n[0] for n in nodes}
+    probes = paint_sites.unmapped(wide_ways, junctions, [n[1] for n in nodes], road=road)
+    crossings = paint_sites.crosswalks(nodes + probes, wide_ways, photos_w, road)
     blocked = [Point(f["geometry"]["coordinates"]).buffer(0.3) for f in pole_feats]
     tree = shapely.STRtree(blocked) if blocked else None
     paint = []
 
-    def add(code, polygons, seen, group, prov):
-        color = standards.marking(code, rules)["color"]
+    def add(code, polygons, seen, group, prov, color=None, where=None):
+        where = road if where is None else where
+        color = color or next((m["color"] for m in rules["markings"] if m["code"] == code), "white")
         for p in polygons:
             hit = [blocked[i] for i in tree.query(p, predicate="intersects")] if tree is not None and not p.is_empty else []
-            for q in markings.allowed([p], road, hit):
+            for q in markings.allowed([p], where, hit):
                 for x in roads._parts(q):
                     if x.geom_type == "Polygon" and x.area > 1e-3:
                         paint.append(feature(x, marking_id=f"{ws.config['pilot_id']}-K{len(paint) + 1:05d}", static_class="fixed",
@@ -514,26 +518,77 @@ def build(ws, center, out, log=print):
     crossings_of_roads = [place[n].buffer(6.0) for n, k in streets.items() if k > 1 and sum(
         1 for w in ground if w.highway != "service" and n in w.nodes[1:-1]) + sum(
         n in (w.nodes[0], w.nodes[-1]) for w in ground if w.highway != "service") / 2 > 1]
-    walks, sites = {}, [c for c in crossings if c["seen"] != "none"]
-    bars = [markings.draw_crosswalk(c["middle"], c["direction"], c["width"] - 0.6, c["length"], min(0.8, max(0.4, c["period"] - 0.4)) if c["period"] else None,
-                                    rules, c["skew"], c["phase"]) for c in sites]
+    f = ws.root / "local/paint_seen.json"
+    taken = []
+    for n, (code, polys, color, (source, method)) in enumerate(paint_plan.by_eye(read_json(f)["items"] if f.exists() else [], rules)):
+        add(code, polys, "photo", f"eye:{n}", [ev("place", source, method, "inferred"), ev("size", "K0040014", "standard_size", "inferred")], color)
+        if code not in ("junction_guide", "lane_dashed"):
+            taken.append(paint_plan.hull(polys))
+    by_hand = unary_union(taken) if taken else Point()
+    sites = paint_plan.confirmed(crossings)
+    bars = [paint_plan.bars_of(c, rules) for c in sites]
+    full = [i for i, b in enumerate(bars) if len(b) >= 4 and paint_plan.hull(b, 0).intersection(by_hand).area < 0.3 * paint_plan.hull(b, 0).area]
+    sites, bars = [sites[i] for i in full], [bars[i] for i in full]
     keep = paint_sites.same_place(sites, [unary_union(b).convex_hull for b in bars])
+    approaches = []
     for i in keep:
         c, photo = sites[i], sites[i]["seen"] == "photo"
         prov = [ev("place", "nlsc/ortho" if photo else "osm", "bar_pattern" if photo else "crossing_node", "inferred" if photo else "low"),
                 ev("size", "K0040014", "article_185", "inferred")]
         add("crosswalk_ladder", bars[i], c["seen"], f"node:{c['node']}", prov)
-        walks.setdefault(c["way"], []).append(unary_union(bars[i]).convex_hull.buffer(1.0))
-        if c["signals"] and photo and (line := paint_sites.stop_line(c, wide_ways, junctions)):
+        taken.append(paint_plan.hull(bars[i], 1.0))
+        seen = paint_sites.approach(c, wide_ways, junctions, photos_w) if photo else None
+        front = [(code, g) for code, g in paint_plan.in_front(c, seen, rules) if g.intersection(by_hand).area < 0.2 * g.area]
+        for code, g in front:
+            add(code, [g], "photo", f"node:{c['node']}", [ev("place", "nlsc/ortho", "bar_across_lanes", "inferred"), ev("size", "K0040014", "standard_size", "inferred")])
+            taken.append(paint_plan.hull([g]))
+        if seen:
+            approaches.append((c, seen["towards"]))
+        if not front and c["signals"] and photo and (line := paint_sites.stop_line(c, wide_ways, junctions)):
             add("stop_line", [line], "rule", f"node:{c['node']}", [ev("place", "K0040014", "article_170_from_seen_crosswalk", "low")])
+    yellow = []
     for c in centre:
         code = "centre_dashed" if c["dashed"] else "centre_double_solid"
         prov = [ev("place", "nlsc/ortho", "yellow_line_traced", "inferred" if len(c["photos"]) > 1 else "low"),
                 ev("size", "K0040014", "article_181" if c["dashed"] else "article_165", "inferred")]
-        free = markings.smoothed(c["line"]).difference(unary_union([*walks.get(c["way"], []), *crossings_of_roads]))
-        for piece in roads._lines(free):
+        line = markings.smoothed(c["line"])
+        yellow.append(line)
+        for piece in roads._lines(line.difference(unary_union([*taken, *crossings_of_roads]))):
             if piece.length >= 10:  # shorter scraps left between two crossings look like errors
                 add(code, markings.draw_line(code, piece, rules), "photo", f"way:{c['way']}", prov)
+    newest = {n: photos_w[n][1] for n in ("ortho_2024", "ortho") if n in photos_w}
+    for r in newest.values():
+        r.array = photos_w[next(k for k, v in photos_w.items() if v[1] is r)][0]
+    found = paint_plan.lanes(wide_ways, newest, road, taken, yellow)
+    for k, c in enumerate(found):
+        for seen, method, trust in ((True, "dash_with_10_m_beat", "inferred"), (False, "filled_between_seen_dashes", "low")):
+            add("lane_dashed", [p for p, q in c["polygons"] if q == seen], "photo" if seen else "rule", f"lane:{k}",
+                [ev("place", f"nlsc/{c['flight']}", method, trust), ev("size", "K0040014", "article_182", "inferred")])
+    drone = ws.work / "video/m1"
+    solid = unary_union([shapely.geometry.shape(b["geometry"]) for b in feats])
+    if (drone / "ground.png").exists() and (drone / "kerb_check.json").exists():
+        g, move = read_json(drone / "ground.json"), read_json(drone / "kerb_check.json")["refined"]["shift_m"]
+        image, west, north = cv2.imread(str(drone / "ground.png")), g["west"] - move[0], g["north"] - move[1]
+        yards = road.buffer(7).difference(solid.buffer(0.3))
+        for code, color, zone in (("parking_car", "yellow", yards.difference(by_hand.buffer(0.3))), ("no_stopping", "red", road.boundary.buffer(1.2).difference(solid))):
+            lines = paint_shapes.strokes(image, g["cell_m"], west, north, zone, color)
+            add(code, [x.buffer(0.05, cap_style="square") for x in lines], "photo", "drone", [ev("place", "video/m1", "straight_strokes_in_ground_mosaic", "inferred")], color, zone)
+            if color == "red":
+                taken += [x.buffer(2.0) for x in lines]
+    named = {n for w in ground if w.highway not in ("service", "footway", "path", "steps") for n in w.nodes}
+    corners = []
+    for n, k in streets.items():
+        if k > 1 and n in named and frame.contains(place[n]):
+            sec = [roads.section(w.line, w.line.project(place[n]), road, 25, 5) for w in ground if n in w.nodes]
+            wide = [q[1] - q[0] for q in sec if q and q[1] - q[0] < 30]
+            corners.append((place[n].x, place[n].y, (min(wide) if wide else 6.0) / 2))
+    add("no_stopping", paint_plan.kerb_lines(corners, road, taken, paint_plan.NEAR_JUNCTION, rules), "rule", "near_junctions",
+        [ev("place", "K0040012/55", "no_stopping_within_10_m_of_junctions", "low")])
+    lights = [Point(to_tm2(e["lon"], e["lat"])[0] - ds.offset[0], to_tm2(e["lon"], e["lat"])[1] - ds.offset[1]) for e in read_json(ws.raw / "osm/osm.json")["elements"]
+              if e["type"] == "node" and "traffic_signals" in (e.get("tags", {}).get("highway"), e.get("tags", {}).get("crossing"))]
+    write_json(out / "extra/approaches.json", [{"middle": c["middle"], "direction": [v * t for v in c["direction"]], "node": c["node"]} for c, t in approaches]
+               + paint_plan.approaches_of_lines(read_json(f)["items"] if f.exists() else [], lights))
+    write_json(out / "extra/signal_nodes.json", [[round(p.x, 2), round(p.y, 2)] for p in lights if frame.contains(p)])
 
     log("writing ...")
     road_feats = []
@@ -604,9 +659,9 @@ def steps(ws, center, log=print):
     inputs = [base / "current" / f for f in ("dataset.json", "buildings.geojson", "road_surface.geojson", "extra/building_table.json",
                                              "extra/building_parts.geojson", "extra/road_gaps.json", "extra/road_fills.geojson")]
     inputs += [ws.raw / f for f in ("osm/osm.json", "building_permits/permits.csv", "taipower_poles/poles.csv")]
-    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.work / FRONTS, ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/road_answers.json") if p.exists()]
+    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.work / FRONTS, ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/paint_seen.json", ws.work / "video/m1/ground.png", ws.work / "video/m1/kerb_check.json", ws.root / "local/road_answers.json") if p.exists()]
     inputs += sorted((ws.raw / "nlsc/landuse_traffic").glob("block_*.json"))
-    code = (height_model, heights, markings, paint_sites, passage, poles, regularize, road_class, roads, official_heights, standards, first)
+    code = (height_model, heights, markings, paint_sites, paint_lanes, paint_plan, paint_shapes, passage, poles, regularize, road_class, roads, official_heights, standards, first)
     made = Step("layers/refine", lambda ctx: build(ws, center, out, log), [out / "dataset.json", out / "extra/summary.json", out / "extra/changes.json"],
                 inputs, params={"score_network": ws.config["score"]["network"]}, code=code)
     cuts = []

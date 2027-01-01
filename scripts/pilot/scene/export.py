@@ -32,6 +32,7 @@ from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
 from pilot.scene import decks, drape, facade, green, massing, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
+from pilot.vector import signals as lights  # noqa: E402
 
 STEP, MARGIN = 10.0, 60.0
 SMOOTH = 15.0                   # metres; the 20 m terrain and single spot heights leave waves that no street has
@@ -155,6 +156,29 @@ def fronts(ws, ds, shapes, builds, mine, road, ways):
         storeys = p["floors"] or max(1, round((b["top"] - b["base"]) / 3.2))
         facade.dress(rows, b["id"], walls, colours.get(b["id"]) or dice.choice(facade.WALLS), b["base"], storeys, b["storey_m"], b["top"] - b["base"])
     return rows, count
+
+
+def signal_masts(ws, road, solid, ter):
+    """Signal poles at junctions that OpenStreetMap lists as signalled; where the poles stand is a rule (vector/signals.py)."""
+    extra = ws.work / "layers/refined/extra"
+    nodes = np.array(read_json(extra / "signal_nodes.json")).reshape(-1, 2)
+    groups = []
+    for p in nodes:  # nodes of one junction
+        near = [g for g in groups if min(math.dist(p, q) for q in g) < 22]
+        merged = [tuple(p), *[q for g in near for q in g]]
+        groups = [g for g in groups if g not in near] + [merged]
+    middles = [tuple(np.mean(g, axis=0)) for g in groups]
+    found = []
+    for a in read_json(extra / "approaches.json"):
+        j = min(middles, key=lambda q: math.dist(q, a["middle"]), default=None)
+        if j and 3 < math.dist(j, a["middle"]) < 32 and np.dot(np.subtract(j, a["middle"]), a["direction"]) > 2:
+            found.append({**a, "junction": j})
+    shapely.prepare(road)
+    shapely.prepare(solid)
+    out = lights.place(found, road, solid)
+    for p in out:
+        p["z"] = float(ter.at([p["at"]])[0]) + KERB
+    return out
 
 
 def checks(polys, road, ter, builds):
@@ -293,9 +317,12 @@ def main(argv=None, root=cfgmod.ROOT):
     wet = shapely.contains_xy(water, xy[:, 0], xy[:, 1]) | ~shapely.contains_xy(ter.box, xy[:, 0], xy[:, 1])
     trees = [[round(float(v), 2) for v in (x, y, z + (BED if b else KERB), r)] + [int(b)] for (x, y, r), z, b, w in zip(xy, ter.at(xy[:, :2]), in_bed, wet) if not w]
     arrays["kerb_v"], arrays["kerb_f"] = drape.kerb(road.boundary, ter, KERB)
-    for color in ("white", "yellow"):
-        paint = [g for p, g in ds.shapes("markings") if p["color"] == color]
-        arrays[f"paint_{color}_v"], arrays[f"paint_{color}_f"] = drape.surface(unary_union(paint), ter, PAINT)
+    for color in ("white", "yellow", "red"):
+        paint = unary_union([g for p, g in ds.shapes("markings") if p["color"] == color])
+        for part, lift in ((paint.intersection(road.difference(beds)), PAINT), (paint.difference(road), KERB + PAINT)):  # bays may lie on yards
+            v, f = drape.surface(part, ter, lift)
+            k = f"paint_{color}" + ("" if lift == PAINT else "_yard")
+            arrays[k + "_v"], arrays[k + "_f"] = v, f
     np.savez_compressed(out / "scene.npz", **arrays)
     rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways)
     dressed = facade.meshes(rows)
@@ -312,10 +339,12 @@ def main(argv=None, root=cfgmod.ROOT):
     streets = [g for p, g in ds.shapes("road_links") if g.length > 20]
     pairs = wires.join([p[1:3] for p in poles], streets, unary_union(polys))
     hanging = wires.strands([p[1:] for p in poles], pairs)
+    masts = signal_masts(ws, road, unary_union(polys), ter)
     write_json(out / "scene.json", {
+        "signals": masts,
         "wires": hanging,        "fps": args.fps, "pole": {"height": POLE_H, "radius": POLE_R, "assumed": True}, "poles": poles, "trees": trees, "piers": deck["piers"] if deck else [], "buildings": builds,
         "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps), "checks": found, "made": made}, indent=None)
-    print({**found, **made, "wire_spans": len(pairs), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
+    print({**found, **made, "wire_spans": len(pairs), "signal_poles": len(masts), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
     return 0
 
 

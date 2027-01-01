@@ -144,7 +144,8 @@ def bar_layout(img, d, off, period, inside):
         return None
     band = on & (np.abs(d[:, None] - (x[0] + x[1] * off)) < 1.5)
     phase = -float(np.angle((z * band).sum())) * period / (2 * np.pi)
-    return {"middle": float(x[0]), "skew": float(x[1]), "phase": phase, "length": float(np.median(lengths)), "strength": float(top)}
+    return {"middle": float(x[0]), "skew": float(x[1]), "phase": phase, "length": float(np.median(lengths)), "strength": float(top),
+            "span": tuple(float(q) for q in np.percentile(cols, [2, 98]))}
 
 
 # --- drawing with the sizes of the rules -----------------------------------------------------------
@@ -237,6 +238,12 @@ def draw_crosswalk(middle, direction, width, length=None, gap=None, table=None, 
         out.append(Polygon([(cx + s * ux * length / 2 - t * uy * bar / 2, cy + s * uy * length / 2 + t * ux * bar / 2)
                             for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
     return out
+
+
+def within(bars, middle, direction, span):
+    """Bars whose offset from the middle (left positive) lies in the span that a photo shows."""
+    ux, uy = direction
+    return [b for b in bars if span[0] - 0.5 <= (b.centroid.y - middle[1]) * ux - (b.centroid.x - middle[0]) * uy <= span[1] + 0.5]
 
 
 def draw_stop_line(middle, direction, left, right, table=None):
