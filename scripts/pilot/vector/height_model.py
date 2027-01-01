@@ -69,6 +69,29 @@ def merge(candidates, order=ORDER):
             "agree": [c["source"] for c in agree], "differ": differ, "review": bool(differ)}
 
 
+def settle(candidates, merged, seen, near=2.0, clear=1.5):
+    """Let a front height measured in a street video (footage/street.py) decide between contradicting sources.
+
+    It is a witness, never the value: the front may end below the roof. It decides only if one source lies within
+    `near` of it and every source that contradicts that one lies at least `clear` further away. On 26 buildings without
+    a contradiction its median error was 0.9 m, and 22 were within 2 m."""
+    if merged["confidence"] != "conflict" or seen is None:
+        return merged
+    real = [c for c in candidates if FAMILY[c["source"]] != "none"]
+    far = {c["source"]: abs(c["value"] - seen) for c in real}
+    group = [c for c in real if far[c["source"]] <= near]
+    if not group:
+        return merged
+    top = min(group, key=lambda c: ORDER.index(c["source"]))
+    against = [c for c in real if apart(c["value"], top["value"])]
+    if any(far[c["source"]] < far[top["source"]] + clear for c in against):
+        return merged
+    return {**merged, "height": round(top["value"], 2), "source": top["source"], "sigma": top["sigma"], "confidence": "medium", "review": False,
+            "agree": [c["source"] for c in real if c is not top and c not in against],
+            "differ": [{"source": c["source"], "value": c["value"], "difference": round(c["value"] - top["value"], 2)} for c in against],
+            "settled_by": {"source": "street_video", "value": seen, "instead_of": merged["source"]}}
+
+
 def disagreements(table):
     """Pairwise differences between sources over all buildings: {(a, b): [b - a, ...]}, a before b in ORDER."""
     out = {}

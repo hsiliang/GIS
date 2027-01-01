@@ -27,6 +27,7 @@
 .venv/bin/python -I scripts/i3s_heights.py                # 官方樓高（NLSC I3S，節點 406、801；有快取）
 .venv/bin/python scripts/pilot/scene/export.py            # 圖層 -> Blender 用的場景檔（data/local/p1/scenes/mvp）
 .venv/bin/python scripts/pilot/footage/drone.py frames M1   # 空拍影片；其餘步驟見 docs/07-video-route.md
+.venv/bin/python scripts/pilot/footage/street.py 重建資料夾 錨點.json   # 步行影片量對街立面高度，見 docs/07 §5
 .venv/bin/python scripts/pilot/media_inventory.py         # 只讀 local/media_sources.json 列出的檔案
 .venv/bin/python scripts/pilot/check_privacy.py           # 另有 --staged、--history
 .venv/bin/python -m unittest discover -s tests -t .       # 測試

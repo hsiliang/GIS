@@ -75,6 +75,7 @@ def relief_heights(relief, parts, shapes, least_part=0.25, least_building=0.5):
 
 
 REGISTER = "local/official_heights_i3s.csv"  # written by scripts/i3s_heights.py
+FRONTS = "video/m3/a/fronts.json"  # heights of street fronts from the walk, footage/street.py
 
 
 def height_order(cands, relief, sure=1.5, share=0.25):
@@ -385,6 +386,9 @@ def build(ws, center, out, log=print):
     register, register_remarks = official_heights.read(register_file, set(old)) if register_file.exists() else ({}, [])
     cands = {b: height_candidates(props[b], table[b], relief.get(b), official.get(b), storeys, sigma, video.get(b), register.get(b)) for b in old}
     merged = {b: height_model.merge(c, height_order(c, relief.get(b))) for b, c in cands.items()}
+    fronts = ws.work / FRONTS
+    seen_fronts = read_json(fronts)["heights"] if fronts.exists() else {}
+    merged = {b: height_model.settle(cands[b], m, seen_fronts.get(b)) for b, m in merged.items()}
 
     source_of = {"official": ("official_3d_viewer", "read_by_a_person"), "video": ("own_drone_video", "roof_points_of_the_reconstruction"), "relief": ("nlsc/ortho", "lean_in_several_flights"),
                  "permit": ("building_permits", "address_match"), "osm": ("osm", "height_tag"),
@@ -554,6 +558,8 @@ def build(ws, center, out, log=print):
                            "inner_sections": len(inner), "outer_median_m": round(float(np.median(outer)), 2),
                            "lane_class": standards.load("road_design")["osm_class"].get(w.highway.removesuffix("_link"), "service")})
     write_json(out / "extra/changes.json", changes)
+    write_json(out / "extra/height_settled.json", {b: {**m["settled_by"], "height": m["height"], "taken": m["source"], "differ": m["differ"]}
+                                                   for b, m in sorted(merged.items()) if "settled_by" in m})
     write_json(out / "extra/height_review.json", sorted(
         ({"building_id": b, "height": m["height"], "source": m["source"], "differ": m["differ"]} for b, m in merged.items() if m["review"]),
         key=lambda r: -max(abs(d["difference"]) for d in r["differ"])))
@@ -598,7 +604,7 @@ def steps(ws, center, log=print):
     inputs = [base / "current" / f for f in ("dataset.json", "buildings.geojson", "road_surface.geojson", "extra/building_table.json",
                                              "extra/building_parts.geojson", "extra/road_gaps.json", "extra/road_fills.geojson")]
     inputs += [ws.raw / f for f in ("osm/osm.json", "building_permits/permits.csv", "taipower_poles/poles.csv")]
-    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/road_answers.json") if p.exists()]
+    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.work / FRONTS, ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/road_answers.json") if p.exists()]
     inputs += sorted((ws.raw / "nlsc/landuse_traffic").glob("block_*.json"))
     code = (height_model, heights, markings, paint_sites, passage, poles, regularize, road_class, roads, official_heights, standards, first)
     made = Step("layers/refine", lambda ctx: build(ws, center, out, log), [out / "dataset.json", out / "extra/summary.json", out / "extra/changes.json"],

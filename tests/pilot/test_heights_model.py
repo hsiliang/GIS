@@ -55,6 +55,26 @@ class Merge(unittest.TestCase):
         self.assertEqual(d, {("permit", "floors"): [2.0]})
 
 
+class Settle(unittest.TestCase):
+    def settle(self, seen, **values):
+        c = [hm.candidate(k, v) for k, v in values.items()]
+        return hm.settle(c, hm.merge(c), seen)
+
+    def test_a_front_seen_in_the_street_picks_one_source(self):
+        r = self.settle(17.5, floors=13.0, register=18.1)
+        self.assertEqual((r["height"], r["source"], r["confidence"], r["review"]), (18.1, "register", "medium", False))
+        self.assertEqual([d["source"] for d in r["differ"]], ["floors"])
+        self.assertEqual(r["settled_by"]["instead_of"], "floors")
+        self.assertNotEqual(r["height"], 17.5)  # a witness, never the value
+
+    def test_it_stays_open_when_the_front_fits_none_or_both(self):
+        for seen, values in ((14.2, {"floors": 21.7, "relief": 6.9}), (12.9, {"floors": 11.2, "relief": 14.3}), (None, {"floors": 13, "register": 18})):
+            self.assertEqual(self.settle(seen, **values)["confidence"], "conflict")
+
+    def test_it_changes_nothing_without_a_contradiction(self):
+        self.assertNotIn("settled_by", self.settle(20.0, floors=13.0, relief=13.5))
+
+
 class Import(TempCase):
     def file(self, text):
         p = self.tmp / "official_heights.csv"
