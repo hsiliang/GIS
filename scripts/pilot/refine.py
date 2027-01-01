@@ -532,7 +532,7 @@ def build(ws, center, out, log=print):
                 ev("size", "K0040014", "article_181" if c["dashed"] else "article_165", "inferred")]
         free = markings.smoothed(c["line"]).difference(unary_union([*walks.get(c["way"], []), *crossings_of_roads]))
         for piece in roads._lines(free):
-            if piece.length > 3:
+            if piece.length >= 10:  # shorter scraps left between two crossings look like errors
                 add(code, markings.draw_line(code, piece, rules), "photo", f"way:{c['way']}", prov)
 
     log("writing ...")
