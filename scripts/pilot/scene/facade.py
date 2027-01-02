@@ -34,12 +34,18 @@ class Wall:
     """One outer wall: a to b as seen from outside, left to right."""
 
     def __init__(self, rows, a, b, base):
-        self.rows, self.a, self.base = rows, a, base
+        self.rows, self.a, self.base, self.signs = rows, a, base, []
         self.length = math.dist(a, b)
         self.u = ((b[0] - a[0]) / self.length, (b[1] - a[1]) / self.length)
 
+    def free(self, u0, u1, v0, v1):
+        """No sign hangs in this part of the wall."""
+        return all(u1 <= a or u0 >= b or v1 <= c or v0 >= d for a, b, c, d in self.signs)
+
     def box(self, material, u0, u1, v0, v1, w0, w1, colour=(200, 200, 200), drop=0.0, cell=-1):
         if u1 - u0 > 0.005 and v1 - v0 > 0.005:
+            if material in ("board", "fin"):
+                self.signs.append((u0, u1, v0, v1))
             self.rows.append((MATERIALS.index(material), *self.a, *self.u, self.base, u0, u1, v0, v1, w0, w1, drop, *colour, cell))
 
 
@@ -65,6 +71,8 @@ def window(wall, u0, u1, v0, v1, fine, dice, style, w=0.0):
 
 
 def cooler(wall, u, v):
+    if not wall.free(u - 0.05, u + 0.87, v - 0.1, v + 0.63):
+        return
     wall.box("ac", u, u + 0.82, v, v + 0.58, 0.12, 0.46, (214, 212, 204))
     wall.box("pipe", u + 0.08, u + 0.13, v - 0.06, v, 0.0, 0.46, (120, 120, 120))
     wall.box("pipe", u + 0.69, u + 0.74, v - 0.06, v, 0.0, 0.46, (120, 120, 120))
@@ -169,6 +177,9 @@ def dress(rows, ident, walls, wall_rgb, base, storeys, storey, top):
             wall.box("pipe", u, u + 0.09, 0.2 if not e["arcade"] else head + 0.1, e["top"], 0.02, 0.11, dice.choice([(190, 190, 184), (120, 120, 116), style["wall"]]))
 
 
+LOWER = 12.0  # m: row houses keep blank party walls above a lower neighbour, towers have windows there
+
+
 class Around:
     """What stands next to the walls: other houses, roads."""
 
@@ -193,8 +204,11 @@ class Around:
             points = shapely.points(m + n * steps[:, None])
             hit = self.tree.query(points, predicate="intersects")
             hit = hit[:, hit[1] != me]
-            clear = steps[hit[0].min()] if hit.size else 15.0
-            above = float(self.tops[hit[1][steps[hit[0]] <= 0.4]].max()) if hit.size and (steps[hit[0]] <= 0.4).any() else -99.0
+            # a much lower house hides only the storeys up to its roof; the wall above it looks out freely
+            low = self.tops[hit[1]] < self.tops[me] - LOWER
+            near = hit[1][(steps[hit[0]] <= 0.4) | (low & (steps[hit[0]] < 1.7))]
+            above = float(self.tops[near].max()) if near.size else -99.0
+            clear = steps[hit[0][~low].min()] if (~low).any() else 15.0
             on_road = [s for s, p in zip(steps, points) if s < clear and s <= 7 and shapely.intersects(self.road, p)]
             kind = "blank" if clear < 1.7 else "front" if on_road and clear > 2.4 else "back" if clear > 2.4 else "blank"
             shops = 0.0

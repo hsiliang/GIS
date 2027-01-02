@@ -35,7 +35,7 @@ from pilot.common.crs import load_center, to_tm2
 from pilot.common.dataset import Dataset, feature, require_private
 from pilot.common.runner import Runner, Step
 from pilot.common.state import JobStore
-from pilot.vector import (height_model, heights, markings, paint_lanes, paint_plan, paint_shapes, paint_sites, passage, poles, regularize,
+from pilot.vector import (height_model, heights, markings, paint_lanes, paint_plan, paint_shapes, paint_sites, passage, pavement, poles, regularize,
                           road_class, roads)
 from pilot.vector.classes import topo_masks
 
@@ -453,6 +453,16 @@ def build(ws, center, out, log=print):
         class_summary["filled_surface_removed_m2"] = round(road.area - sum(p.area for p in road_parts), 1)
         road = unary_union(road_parts)
 
+    f = ws.root / "local/kerb_seen.json"
+    kerbs = read_json(f) if f.exists() else {"items": [], "hedges": []}
+    drawn_road = road
+    beside = {"strip": [], "walkway": []}
+    if kerbs["items"]:
+        road, beside = pavement.apply(road, kerbs["items"], solid)
+        road_parts = pavement.polygons(road, 4)
+    hedges = [LineString(h["line"]).buffer(h["width_m"] / 2, cap_style="flat") for h in kerbs["hedges"]]
+    strip_zone = unary_union(beside["strip"]) if beside["strip"] else Polygon()
+
     log("poles ...")
     district = [p for p in source_stats.read_poles(ws.raw / "taipower_poles/poles.csv")[0]]
     raw = [(x - ds.offset[0], y - ds.offset[1]) for x, y in district]
@@ -521,7 +531,8 @@ def build(ws, center, out, log=print):
     f = ws.root / "local/paint_seen.json"
     taken = []
     for n, (code, polys, color, (source, method)) in enumerate(paint_plan.by_eye(read_json(f)["items"] if f.exists() else [], rules)):
-        add(code, polys, "photo", f"eye:{n}", [ev("place", source, method, "inferred"), ev("size", "K0040014", "standard_size", "inferred")], color)
+        add(code, polys, "photo", f"eye:{n}", [ev("place", source, method, "inferred"), ev("size", "K0040014", "standard_size", "inferred")], color,
+            unary_union([road, strip_zone]) if code == "parking_scooter" else None)
         if code not in ("junction_guide", "lane_dashed"):
             taken.append(paint_plan.hull(polys))
     by_hand = unary_union(taken) if taken else Point()
@@ -595,6 +606,8 @@ def build(ws, center, out, log=print):
     for n, p in enumerate(sorted(road_parts, key=lambda p: (-round(p.area, 1), p.bounds)), 1):
         guess = p.intersection(fill_u).area / p.area
         prov = [ev("outline", "nlsc/emap", "edges_fitted_and_moved_to_survey_lines", "inferred" if guess < 0.5 else "low", ws.config["layers"]["emap_date"])]
+        if kerbs["items"] and p.symmetric_difference(drawn_road.intersection(p.envelope)).area > 1 and any(LineString(k["edge"]).distance(p) < 0.1 for k in kerbs["items"]):
+            prov.append(ev("kerb", "own_street_video", "read_by_eye", "inferred"))
         if guess > 0:
             prov.append(ev("connection", "osm", "gap_bridged_between_road_ends", "low"))
         road_feats.append(feature(p, road_id=f"{ws.config['pilot_id']}-R{n:05d}", static_class="fixed", provenance=prov))
@@ -612,6 +625,8 @@ def build(ws, center, out, log=print):
             widths.append({"way": w.id, "highway": w.highway, "sections": len(rows), "inner_median_m": round(float(np.median(inner)), 2) if inner else None,
                            "inner_sections": len(inner), "outer_median_m": round(float(np.median(outer)), 2),
                            "lane_class": standards.load("road_design")["osm_class"].get(w.highway.removesuffix("_link"), "service")})
+    write_json(out / "extra/pavement.geojson", {"type": "FeatureCollection", "features": [
+        feature(p, kind=k) for k, ps in (*beside.items(), ("hedge", hedges)) for p in ps]}, indent=None)
     write_json(out / "extra/changes.json", changes)
     write_json(out / "extra/height_settled.json", {b: {**m["settled_by"], "height": m["height"], "taken": m["source"], "differ": m["differ"]}
                                                    for b, m in sorted(merged.items()) if "settled_by" in m})
@@ -636,7 +651,8 @@ def build(ws, center, out, log=print):
         "links": links, "links_not_joined": Counter(e["why"] for e in explained),
         "gaps_on_survey_map": Counter(f"{g['decision']}:{g['survey_map']}" for g in gaps if "survey_map" in g),
         "road_classes": class_summary, "pole_shift": [round(v, 2) for v in shift], "poles": Counter(r["decision"] for r in placed),
-        "poles_before": Counter(str(r["was"]) for r in placed), "pole_symbols": len(symbols), "pole_symbols_unused": len(unused),
+        "kerb_read_m": round(sum(LineString(k["edge"]).length for k in kerbs["items"])), "road_area_change_m2": round(road.area - drawn_road.area, 1),
+        "pavement_m2": {k: round(sum(p.area for p in v)) for k, v in beside.items()}, "poles_before": Counter(str(r["was"]) for r in placed), "pole_symbols": len(symbols), "pole_symbols_unused": len(unused),
         "crossings": Counter(c["seen"] for c in crossings), "crosswalks_drawn": len(keep), "centre_lines": len(centre), "paint": Counter(f["properties"]["code"] for f in paint)}
     write_json(out / "extra/summary.json", summary)
     return summary
@@ -659,9 +675,9 @@ def steps(ws, center, log=print):
     inputs = [base / "current" / f for f in ("dataset.json", "buildings.geojson", "road_surface.geojson", "extra/building_table.json",
                                              "extra/building_parts.geojson", "extra/road_gaps.json", "extra/road_fills.geojson")]
     inputs += [ws.raw / f for f in ("osm/osm.json", "building_permits/permits.csv", "taipower_poles/poles.csv")]
-    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.work / FRONTS, ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/paint_seen.json", ws.work / "video/m1/ground.png", ws.work / "video/m1/kerb_check.json", ws.root / "local/road_answers.json") if p.exists()]
+    inputs += [p for p in (base / "relief.json", ws.work / "video/m1/roof_control.json", ws.work / FRONTS, ws.root / "local/official_heights.csv", ws.root / REGISTER, ws.root / "local/paint_seen.json", ws.root / "local/kerb_seen.json", ws.work / "video/m1/ground.png", ws.work / "video/m1/kerb_check.json", ws.root / "local/road_answers.json") if p.exists()]
     inputs += sorted((ws.raw / "nlsc/landuse_traffic").glob("block_*.json"))
-    code = (height_model, heights, markings, paint_sites, paint_lanes, paint_plan, paint_shapes, passage, poles, regularize, road_class, roads, official_heights, standards, first)
+    code = (height_model, heights, markings, paint_sites, paint_lanes, paint_plan, paint_shapes, passage, pavement, poles, regularize, road_class, roads, official_heights, standards, first)
     made = Step("layers/refine", lambda ctx: build(ws, center, out, log), [out / "dataset.json", out / "extra/summary.json", out / "extra/changes.json"],
                 inputs, params={"score_network": ws.config["score"]["network"]}, code=code)
     cuts = []

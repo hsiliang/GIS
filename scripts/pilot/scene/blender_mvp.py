@@ -111,6 +111,17 @@ def plain(name, colour, scale, spread=0.35, rough=0.9):
     return m.done(m.scaled((*colour,), m.noise(scale, 1 - spread, 1 + spread)), rough)
 
 
+def pavers(name):
+    """Grey slabs of 30 x 60 cm with dark joints, as the walk video shows; laid along the map axes."""
+    m = Nodes(name)
+    n = m.node("ShaderNodeTexBrick")
+    m.put(n.inputs["Vector"], m.node("ShaderNodeNewGeometry").outputs["Position"])
+    for k, v in {"Color1": (0.30, 0.305, 0.31, 1), "Color2": (0.245, 0.25, 0.255, 1), "Mortar": (0.13, 0.13, 0.13, 1),
+                 "Scale": 1.0, "Mortar Size": 0.006, "Brick Width": 0.6, "Row Height": 0.3}.items():
+        n.inputs[k].default_value = v
+    return m.done(m.scaled(n.outputs["Color"], m.noise(0.6, 0.85, 1.15)))
+
+
 TILE = [(0.56, 0.52, 0.45), (0.50, 0.50, 0.48), (0.62, 0.60, 0.56), (0.47, 0.39, 0.33), (0.55, 0.47, 0.42), (0.40, 0.41, 0.41)]
 
 
@@ -400,7 +411,7 @@ def materials(folder):
         "sheet": tinted("wall_sheet", 0.85, 0.15, 0.6, True), "roof": tinted("roof_flat", 1.0, 0.25, 0.9),
         "sheet_roof": tinted("roof_sheet", 1.0, 0.12, 0.5, True), "walk": plain("arcade_floor", (0.30, 0.28, 0.26), 1.5, 0.15, 0.6),
         "tank": Nodes("steel_tank").done((0.55, 0.56, 0.57, 1), 0.3, 0.9),
-        "road": plain("asphalt", (0.135, 0.133, 0.13), 0.6, 0.25), "ground": plain("ground", (0.20, 0.195, 0.18), 0.15),
+        "road": plain("asphalt", (0.135, 0.133, 0.13), 0.6, 0.25), "ground": plain("ground", (0.20, 0.195, 0.18), 0.15), "strip": plain("concrete_strip", (0.36, 0.35, 0.32), 0.5, 0.15), "pavers": pavers("pavers"),
         "beyond": plain("beyond", (0.30, 0.31, 0.30), 0.002, 0.1),
         "green": plain("lawn", (0.075, 0.115, 0.035), 0.5, 0.4), "bed": plain("bed", (0.06, 0.09, 0.03), 1.0, 0.4),
         "bedside": plain("bed_wall", (0.40, 0.40, 0.38), 1.0, 0.2), "water": Nodes("water").done((0.03, 0.045, 0.04, 1), 0.08),
@@ -505,7 +516,7 @@ def build(folder):
         bpy.data.objects.remove(ob)
     mats = materials(folder)
     base, near, far, poles = (collection(n) for n in ("ground", "buildings", "backdrop", "poles"))
-    for name, mat, smooth in (("ground", "ground", True), ("road", "road", True), ("kerb", "kerb", False), ("green", "green", True),
+    for name, mat, smooth in (("ground", "ground", True), ("walkway", "pavers", True), ("strip", "strip", True), ("road", "road", True), ("kerb", "kerb", False), ("green", "green", True),
                               ("water", "water", True), ("bed", "bed", True), ("bedside", "bedside", False),
                               ("paint_white", "white", True), ("paint_yellow", "yellow", True), ("paint_red", "red", True),
                               ("paint_white_yard", "white", True), ("paint_yellow_yard", "yellow", True), ("paint_red_yard", "red", True)):

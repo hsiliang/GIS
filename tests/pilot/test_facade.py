@@ -40,8 +40,23 @@ class WallKinds(unittest.TestCase):
         for edge in ((0, 0), (9, 0), 3.0), ((9, 0), (0, 0), 3.0):
             self.assertEqual(sorted(e["arcade"] for e in walls([edge])), [0, 0, 0, 3.0])
 
+    def test_a_tower_has_windows_above_a_low_neighbour(self):
+        for top, kind in (14.0, "blank"), (40.0, "back"):
+            around = facade.Around([HOUSE, NEIGHBOUR], [top, 7.0], ROAD, STREETS)
+            side = next(e for e in around.walls(0, HOUSE, []) if e["a"][0] == e["b"][0] == 9)
+            self.assertEqual((side["kind"], side["above_z"]), (kind, 7.0))
+
 
 class Boxes(unittest.TestCase):
+    def test_no_air_conditioner_before_a_sign(self):
+        at = lambda r: dict(zip(facade.COLUMNS, r))  # noqa: E731
+        for k in range(40):
+            rows = [at(r) for r in dressed(ident=f"S{k}")]
+            wall = lambda b: (b["ox"], b["oy"])  # noqa: E731
+            for a in (b for b in rows if facade.MATERIALS[int(b["material"])] == "ac"):
+                for b in (b for b in rows if facade.MATERIALS[int(b["material"])] in ("board", "fin") and wall(b) == wall(a)):
+                    self.assertTrue(a["u1"] <= b["u0"] or a["u0"] >= b["u1"] or a["v1"] <= b["v0"] or a["v0"] >= b["v1"])
+
     def test_same_house_looks_the_same_every_time(self):
         self.assertEqual(dressed(), dressed())
 

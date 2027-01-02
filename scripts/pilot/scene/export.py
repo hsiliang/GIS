@@ -119,6 +119,22 @@ def buildings(ws, ds, ter, mine, road):
     return out, dict(count), photo, seen
 
 
+def shrubs(hedges, spacing=0.55):
+    """Small plants in rows along the planted strips: [(x, y, radius)]"""
+    out = []
+    for h in hedges:
+        box = shapely.get_coordinates(h.minimum_rotated_rectangle)[:4]
+        sides = sorted([(box[0], box[1], box[3]), (box[1], box[2], box[0])], key=lambda q: -math.dist(q[0], q[1]))[0]
+        a, b, c = sides
+        n = max(1, round(math.dist(a, b) / spacing))
+        for k in range(n):
+            for r in (0.3, 0.7):
+                p = a + (b - a) * (k + 0.5) / n + (c - a) * r
+                if h.contains(Point(p)):
+                    out.append((float(p[0]), float(p[1]), 0.42))
+    return out
+
+
 def seen_walls(ws):
     """{building id: sRGB colour} of walls that the walk video shows well (footage/fronts.py)."""
     f = ws.work / "video/m3/a/flat.json"
@@ -301,17 +317,26 @@ def main(argv=None, root=cfgmod.ROOT):
     water = unary_union([Polygon(w.coords).buffer(0) for w in ways if w.tags.get("natural") == "water" and len(w.coords) > 3 and w.coords[0] == w.coords[-1]])
     water = water.intersection(ter.box).difference(road).difference(unary_union(polys))
     lawn = unary_union(plants["green"]).intersection(ter.box).difference(unary_union([road, water]))
+    f = ws.work / "layers/refined/extra/pavement.geojson"
+    beside = {"strip": [], "walkway": [], "hedge": []}
+    for d in read_json(f)["features"] if f.exists() else []:
+        beside[d["properties"]["kind"]].append(shapely.geometry.shape(d["geometry"]))
+    hedge = unary_union(beside["hedge"]).difference(unary_union([road, *polys]))
+    strip, walkway = (unary_union(beside[k]).intersection(ter.box).difference(unary_union([road, hedge, *polys])) for k in ("strip", "walkway"))
+    lawn, water = (g.difference(unary_union([strip, walkway, hedge])) for g in (lawn, water))
+    arrays["strip_v"], arrays["strip_f"] = drape.surface(strip, ter, KERB)
+    arrays["walkway_v"], arrays["walkway_f"] = drape.surface(walkway, ter, KERB)
     arrays["green_v"], arrays["green_f"] = drape.surface(lawn, ter, KERB)
     arrays["water_v"], arrays["water_f"] = drape.surface(water, ter, KERB - 0.1)
-    arrays["ground_v"], arrays["ground_f"] = drape.surface(ter.box.difference(unary_union([road, water, lawn])), ter, KERB)
-    beds = unary_union(plants["planters"]).intersection(road)
+    arrays["ground_v"], arrays["ground_f"] = drape.surface(ter.box.difference(unary_union([road, water, lawn, strip, walkway])), ter, KERB)
+    beds = unary_union([unary_union(plants["planters"]).intersection(road), hedge])
     arrays["bed_v"], arrays["bed_f"] = drape.surface(beds, ter, BED)
     arrays["bedside_v"], arrays["bedside_f"] = drape.kerb(beds.boundary, ter, BED)
     spots = [(s[0], s[1], s[3]) for s in read_json(ws.work / "layers/current/extra/spot_heights.json")["other"] if s[2] > 2.5]
     deck, bridge = decks.build(ways, ter.box, spots, lambda x, y: float(ter.at([(x, y)])[0]), unary_union([road, *polys]))
     if deck:
         arrays["deck_v"], arrays["deck_f"], arrays["deck_top"] = deck["verts"], deck["faces"], deck["top"]
-    bed_zone, xy = beds.buffer(0.3), np.array(plants["trees"]).reshape(-1, 3)
+    bed_zone, xy = beds.buffer(0.3), np.array([*plants["trees"], *shrubs(beside["hedge"])]).reshape(-1, 3)
     shapely.prepare(bed_zone)
     in_bed = shapely.contains_xy(bed_zone, xy[:, 0], xy[:, 1])
     wet = shapely.contains_xy(water, xy[:, 0], xy[:, 1]) | ~shapely.contains_xy(ter.box, xy[:, 0], xy[:, 1])

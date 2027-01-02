@@ -46,6 +46,7 @@
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
 | `paint_seen.json` | 人工從影像讀到的標線位置 | `refine.py build` |
+| `kerb_seen.json` | 人工從影片讀到的路緣、停放帶寬度與矮灌木位置 | `refine.py build` |
 | `arcade_streets.json` | 影片看得到騎樓的路名與依據 | `scene/export.py` |
 | `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
 | `official_heights_i3s.csv` | 由 `scripts/i3s_heights.py` 產生的官方 LOD1 樓高，格式同上 | `schemas/official_heights` |
@@ -128,5 +129,6 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - **電線（`wires.py`）：** 同街同側、相距 12 至 55 m 且中間沒有房子的電桿才相連，接法是推論。
 - **立面（`facade.py`、`signs.py`）：** 依牆面朝向分成臨路、後側、貼鄰三種，各自配窗、鐵窗、冷氣、雨遮、鐵捲門、店面與招牌。比例由步行影片 47 棟拉正立面目視統計；有拍到的棟取用影片牆色，其餘由同一組顏色抽選。每一扇窗、每一塊招牌的位置都是推估，招牌只寫通用行業名，不用真實店名。
 - **號誌（`vector/signals.py`）：** 有號誌的路口取自 OSM，桿位依法規推定，燈號是固定的示意狀態。
+- **人行道（`vector/pavement.py`）：** 只有讀過路緣的街道有；地磚尺寸、植栽大小是假設。
 - **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、多數牆色、水塔與樹形都是示意，不是真實外觀。
 - **還沒有：** 標誌、行人號誌、逐棟核對的窗戶與店面。正式範圍外的建物只是背景。
