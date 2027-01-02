@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+import shapely.affinity
 from shapely.geometry import Point, Polygon
 
 COVERED = 0.4          # a building of ours gives way when this much of it lies under houses of the old model
@@ -18,6 +19,7 @@ SCALE = (0.8, 1.25)    # heights are corrected within these limits; beyond them 
 BIG, SHARE = 800.0, 0.2  # a large block of which the record covers only a small piece of wall is taken whole
 SLENDER = (25.0, 5.0)  # m, height over width: a tower like this that touches an old house is a leftover piece of a map, not a building
 SAME = 0.55            # overlap of outlines (shared over joint area) from which a house may lend its roof to a building that stays
+CANOPY = (36.0, 11.5)  # m, size of the roof that the old model draws over a forecourt
 GUESSED = {"default_value", "storeys_times_usual_height", "q_model"}
 
 
@@ -26,12 +28,28 @@ def units(folder, shift):
     out = []
     for f in sorted(Path(folder).glob("ring*.json")):
         d = json.loads(f.read_text())
+        roofs_ = [shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-CANOPY[0] / 2, -CANOPY[1] / 2, CANOPY[0] / 2, CANOPY[1] / 2), p[3], origin=(0, 0), use_radians=True), p[1] + shift[0], p[2] + shift[1])
+                  for p in d.get("pl") or [] if p[0] == "gas"]
         for u in d["units"]:
             g = Polygon([(x + shift[0], y + shift[1]) for x, y in u["p"]]).buffer(0)
-            if g.area > 1 and not u.get("zh"):
-                out.append({"i": u["i"], "polygon": g, "height": float(u["H"]), "mark": u.get("lm")})
+            if g.area > 1:
+                out.append({"i": u["i"], "polygon": g, "height": float(u["H"]), "mark": u.get("lm") or ("canopy" if u.get("zh") or (u["H"] < 7 and any(g.intersection(r).area > 0.6 * g.area for r in roofs_)) else None)})  # canopies of filling stations are drawn with the avenue
         if d.get("ase"):
             out.append({"i": "community", "polygon": Polygon([(x + shift[0], y + shift[1]) for x, y in d["ase"]["pod"]]).buffer(0), "height": 0.0, "mark": "community"})
+    return out
+
+
+def on_road(folder, shift, road, inside=0.4):
+    """{kind: [[ring number, index]]}: yard walls, party walls and boxes of the old model that would stand on our road."""
+    zone, out = road.buffer(-inside), {}
+    shapely.prepare(zone)
+    for n, f in enumerate(sorted(Path(folder).glob("ring*.json"))):
+        d = json.loads(f.read_text())
+        for kind, rows in (("yd", d.get("yd")), ("pw", d.get("pw")), ("yb2", d.get("yb2")), ("bs", d.get("bs")), ("cab", (d.get("cy") or {}).get("cab"))):
+            for i, r in enumerate(rows or []):
+                ends = [r[:2], r[2:4]] if kind in ("yd", "pw") else [r[:2], r[:2]]
+                if shapely.LineString([(x + shift[0], y + shift[1]) for x, y in ends]).intersects(zone):
+                    out.setdefault(kind, []).append([n, i])
     return out
 
 
@@ -60,6 +78,8 @@ def plan(builds, polys, read, old, road, level):
             away.add(b["id"])
     out = []
     for j, u in enumerate(good):
+        if u["mark"] == "canopy":
+            continue  # an open roof on posts, not a house
         area, k = max(share.get(j, [(0, None)]))
         rest = sum(a for a, n in share.get(j, []) if builds[n]["id"] not in away)
         if rest > 0.5 * shapes[j].area and not u["mark"]:
@@ -77,6 +97,12 @@ def plan(builds, polys, read, old, road, level):
         if not k and b["id"] not in away and h > SLENDER[0] and h > SLENDER[1] * g.area ** 0.5 and len(boxes.query(g, predicate="dwithin", distance=1.0)):
             away.add(b["id"])
     return away, out
+
+
+def canopies(builds, polys, old):
+    """Ids of buildings on our map that are open roofs on posts: one can walk below them."""
+    open_ = shapely.union_all([u["polygon"] for u in old if u["mark"] == "canopy"])
+    return {b["id"] for b, g in zip(builds, polys) if b.get("away") and g.intersection(open_).area > 0.6 * g.area}
 
 
 def roofs(builds, polys, read, old):

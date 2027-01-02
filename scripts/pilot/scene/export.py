@@ -437,6 +437,9 @@ def main(argv=None, root=cfgmod.ROOT):
         away, whole = q_whole.plan(builds, polys, read, old_units, road, lambda x, y: float(ter.at([(x, y)])[0]) + KERB)
         for b in builds:
             b["away"] = b["id"] in away
+        posts = q_whole.canopies(builds, polys, old_units)
+        for b in builds:
+            b["canopy"] = b["id"] in posts
         lids, cut_out = q_whole.roofs(builds, polys, read, old_units), q_whole.cuts(builds, read)
         for b in builds:
             if any(r["id"] == b["id"] for r in lids):
@@ -511,7 +514,7 @@ def main(argv=None, root=cfgmod.ROOT):
         "furniture": parts,
         "signals": masts,
         "wires": hanging,        "fps": args.fps, "pole": {"height": POLE_H, "radius": POLE_R, "assumed": True}, "poles": poles, "trees": trees, "piers": deck["piers"] if deck else [], "buildings": builds,
-        "whole": {"shift": read_json(link)["shift_to_scene_m"], "units": whole, "roofs": lids, "cuts": cut_out} if whole else None,
+        "whole": {"shift": read_json(link)["shift_to_scene_m"], "units": whole, "roofs": lids, "cuts": cut_out, "on_road": q_whole.on_road(ws.root / read_json(link)["folder"], read_json(link)["shift_to_scene_m"], road)} if whole else None,
         "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps, read), "checks": found, "made": made}, indent=None)
     print({"roofs lent": len(lids), "ours that give way": sum(b.get("away", False) for b in builds), "drawn from the old model": len(whole), "of them unknown to our maps": sum(not u["ours"] for u in whole), **found, **made, "wire_spans": len(pairs), "signal_poles": len(masts), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
     return 0

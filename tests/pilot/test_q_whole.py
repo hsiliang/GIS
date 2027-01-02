@@ -59,11 +59,26 @@ class Whole(unittest.TestCase):
         q_whole.bare(b)
         self.assertEqual((len(b["volumes"]), b["tanks"]), (1, []))
 
+    def test_yard_walls_on_our_road_are_found(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "ring1.json").write_text(json.dumps({"units": [], "yd": [[0, 0, 5, 0, 7], [0, 20, 5, 20, 8]], "cy": {"cab": [[2, 0, 1.5]]}}))
+            self.assertEqual(q_whole.on_road(t, (100, 50), box(90, 45, 120, 55)), {"yd": [[0, 0]], "cab": [[0, 0]]})
+
+    def test_building_below_a_forecourt_roof_is_open(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "ring1.json").write_text(json.dumps({"units": [{"i": 1, "H": 5, "p": [[-15, -5], [15, -5], [15, 5], [-15, 5]]}], "pl": [["gas", 0, 0, 0]]}))
+            old = q_whole.units(t, (0, 0))
+        b, g = ours("a", top=5), box(-15, -5, 15, 5)
+        away, drawn = plan([b], [g], old)
+        self.assertEqual((away, drawn), ({"a"}, []))
+        self.assertEqual(q_whole.canopies([{**b, "away": True}], [g], old), {"a"})
+
     def test_units_are_moved_into_the_scene(self):
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "ring1.json").write_text(json.dumps({"units": [{"i": 1, "H": 9, "p": [[0, 0], [5, 0], [5, 5]]}, {"i": 2, "H": 9, "zh": "x", "p": [[0, 0], [5, 0], [5, 5]]}]}))
             got = q_whole.units(t, (100, 50))
-        self.assertEqual([(u["i"], u["polygon"].bounds) for u in got], [(1, (100, 50, 105, 55))])
+        self.assertEqual([(u["i"], u["polygon"].bounds) for u in got], [(1, (100, 50, 105, 55)), (2, (100, 50, 105, 55))])
+        self.assertEqual([u["mark"] for u in got], [None, "canopy"])
 
 
 if __name__ == "__main__":

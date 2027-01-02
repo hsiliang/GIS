@@ -75,6 +75,7 @@ def main(argv=None):
     g = web["ground"]
     lo = np.array([g["x"], g["y"]])
     hi = lo + np.array([g["nx"] - 1, g["ny"] - 1]) * g["step"]
+    data["buildings"] = [b for b in data["buildings"] if not b.get("canopy")]
     mask, roofed = close_gaps(walk_mask(data["buildings"], lo, hi)), walk_mask(data["buildings"], lo, hi, pick=covering)
     mask[(mask == 0) & (roofed > 0)] = 2
     whole = data.get("whole")
@@ -84,7 +85,7 @@ def main(argv=None):
         shutil.copytree(source / "style", out / "style", dirs_exist_ok=True)
         extra = [{"base": u["base"], "volumes": [{"wall": "wall", "under": False, "z0": u["base"], "z1": u["base"] + 3, "rings": [u["ring"]]}]} for u in whole["units"] if not u["ours"]]
         mask = np.maximum(mask, walk_mask(extra, lo, hi))
-        whole = {"shift": whole["shift"], "ground": float(np.median([u["base"] for u in whole["units"]])), "units": [{k: u[k] for k in ("i", "base", "scale")} for u in whole["units"]], "roofs": whole["roofs"], "cuts": whole["cuts"]}
+        whole = {"shift": whole["shift"], "ground": float(np.median([u["base"] for u in whole["units"]])), "units": [{k: u[k] for k in ("i", "base", "scale")} for u in whole["units"]], "roofs": whole["roofs"], "cuts": whole["cuts"], "on_road": whole["on_road"]}
     (out / "walls.bin").write_bytes(mask.tobytes())
     web.update(walls={"nx": mask.shape[1], "ny": mask.shape[0], "step": CELL}, whole=whole, trees=data["trees"],
                views={s["name"]: s["keys"][0] for s in data["shots"]})

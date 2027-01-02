@@ -26,6 +26,9 @@ const get = async (f, as) => { const r = await fetch(f, { cache: 'no-cache' }); 
 const [web, bin, gb, wb] = await Promise.all([get('web.json', 'json'), get('scene.bin', 'arrayBuffer'), get('ground.bin', 'arrayBuffer'), get('walls.bin', 'arrayBuffer')]);
 const ground = new Float32Array(gb), walls = new Uint8Array(wb), G = web.ground, W = web.walls;
 
+// height of the ground
+const floorAt = (x, y) => { const u = Math.min(Math.max((x - G.x) / G.step, 0), G.nx - 1.001), v = Math.min(Math.max((y - G.y) / G.step, 0), G.ny - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * G.nx + i;
+  return (ground[k] * (1 - a) + ground[k + 1] * a) * (1 - b) + (ground[k + G.nx] * (1 - a) + ground[k + G.nx + 1] * a) * b; };
 const gl = new T.WebGLRenderer({ canvas: $('#view'), antialias: true, stencil: true, powerPreference: 'high-performance' });
 const Q = web.whole ? await old() : null; // the earlier model's drawing code, when there is one on this computer
 gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.2; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
@@ -96,19 +99,33 @@ for (const t of web.tiles) {
 if (Q) { // whole buildings of the earlier model on our ground, and its kind of trees where ours stand
   const LOOSE = new Set(['plant', 'bush', 'tree0', 'tree1']), GOODS = new Set(['dome', 'drum']); // plants and goods are not built
   class Placed extends Q.Batch {
-    dz = 0; k = 1; mark = false; free = false; above = -1e9;
+    dz = 0; k = 1; mark = false; free = false; above = -1e9; ground = null; wallsOnly = false; // ground: the height below each piece, for things that are not buildings
+    at(x, n) { if (this.ground) this.dz = this.ground(x, n); }
     cut(x, n, y) { // a wall rebuilt from the video stands here
       return y * this.k + this.dz < 60 && cuts.some(c => { const u = (x - c.x) * c.ux + (n - c.y) * c.uy, v = (x - c.x) * c.uy - (n - c.y) * c.ux; return u > -.3 && u < c.l + .3 && Math.abs(v) < 4 && y * this.k + this.dz < c.top; }); }
-    tri(m, a, b, c, ...r) { if (Math.min(a[1], b[1], c[1]) < this.above || /^sign/.test(m) && this.cut((a[0] + b[0] + c[0]) / 3, -(a[2] + b[2] + c[2]) / 3, (a[1] + b[1] + c[1]) / 3)) return; const f = p => [p[0], p[1] * this.k + this.dz, p[2]]; super.tri(m, f(a), f(b), f(c), ...r); }
+    tri(m, a, b, c, ...r) { if (Math.min(a[1], b[1], c[1]) < this.above || /^sign/.test(m) && this.cut((a[0] + b[0] + c[0]) / 3, -(a[2] + b[2] + c[2]) / 3, (a[1] + b[1] + c[1]) / 3)) return; const f = p => { this.at(p[0], -p[2]); return [p[0], p[1] * this.k + this.dz, p[2]]; }; super.tri(m, f(a), f(b), f(c), ...r); }
     wall(m, a, b, y0, y1, ...r) { if (y1 < .1) return; super.wall(m, a, b, y0 < .02 ? -1.5 : y0, y1, ...r); } // down into sloping ground
-    poly(m, p, y, ...r) { if (typeof y === 'number' && y < .1) return; super.poly(m, p, y, ...r); }
-    ribbon(p, w, y, ...r) { if (y >= .1) super.ribbon(p, w, y, ...r); }
-    put(t, x, n, y, yaw, w, h, ...r) { if (y < this.above || this.cut(x, n, y + h / 2) || !this.free && (LOOSE.has(t) || !this.mark && GOODS.has(t))) return; super.put(t, x, n, y * this.k + this.dz, yaw, w, h * this.k, ...r); }
-    bar(a, b, ...r) { if (Math.min(a[2], b[2]) < this.above) return; const f = p => [p[0], p[1], p[2] * this.k + this.dz]; super.bar(f(a), f(b), ...r); }
+    poly(m, p, y, ...r) { if (this.ground && typeof y === 'number' && y < .1) return super.poly(m, p, y + .1, ...r); if (typeof y === 'number' && y < .1) return; super.poly(m, p, y, ...r); }
+    ribbon(p, w, y, ...r) { if (this.ground && y < .1) return super.ribbon(p, w, y + .1, ...r); if (y >= .1) super.ribbon(p, w, y, ...r); }
+    put(t, x, n, y, yaw, w, h, ...r) { if (this.wallsOnly) return; this.at(x, n); if (y < this.above || this.cut(x, n, y + h / 2) || !this.free && (LOOSE.has(t) || !this.mark && GOODS.has(t))) return; super.put(t, x, n, y * this.k + this.dz, yaw, w, h * this.k, ...r); }
+    bar(a, b, ...r) { if (Math.min(a[2], b[2]) < this.above) return; const f = p => { this.at(p[0], p[1]); return [p[0], p[1], p[2] * this.k + this.dz]; }; super.bar(f(a), f(b), ...r); }
   }
   const cuts = web.whole.cuts.map(c => { const d = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]); return { x: c.a[0] - SX, y: c.a[1] - SY, ux: (c.b[0] - c.a[0]) / d, uy: (c.b[1] - c.a[1]) / d, l: c.length, top: c.top - Z0 }; });
   const rings = await Promise.all([1, 2, 3].map(k => get(`q/data/ring${k}.json`, 'json'))), all = new Map(), want = new Map(web.whole.units.map(u => [u.i, u])), lids = new Map(web.whole.roofs.map(u => [u.i, u])), bad = []; for (const d of rings) for (const u of d.units) all.set(u.i, u);
-  for (const d of rings) { Q.signSheet(d.units, d.R); const B = new Placed(d.R > 160 ? 135 : 90), g = new T.Group();
+  // everything of the earlier model that is neither a house nor already in our own data (roads, paint, signals, lamps, poles, bridges)
+  const big = []; for (const d of rings) { for (const p of d.pl || []) if (p[0] === 'gas') big.push([p[1], p[2], 30]); for (const c of d.zy?.can || []) { const m = c[(c.length - 2) >> 1]; big.push([m[0], m[1], 30]); } } // wide roofs stand level
+  const under = (x, n) => { const g = big.find(b => Math.hypot(b[0] - x, b[1] - n) < b[2]); return floorAt((g ? g[0] : x) + SX, (g ? g[1] : n) + SY) - Z0; };
+  const off = Object.fromEntries(Object.entries(web.whole.on_road).map(([k, l]) => [k, new Set(l.map(String))])), keep = (k, n, l = []) => l.filter((_, i) => !off[k]?.has(n + ',' + i));
+  const NONE = Object.fromEntries('curb marks cw yb trees poles wires lamps bays sw st sn oh nb pl pw yd fh court'.split(' ').map(k => [k, []])), CY = Object.fromEntries('r k w b e l q yb d bay tac pl cab'.split(' ').map(k => [k, []]));
+  const ZY = Object.fromEntries('med hedge tr lamp mast cone apron green blue'.split(' ').map(k => [k, []]));
+  const around = (B, d, n) => { const z = d.zy, quiet = d.units.map(u => ({ ...u, lm: 'part' })); B.ground = under; B.dz = 0; B.k = 1; B.above = -1e9; B.mark = true;
+    if (d.site) { B.wallsOnly = true; Q.buildRing(B, { ...NONE, R: -1, ground: {}, units: [], site: d.site }, all); B.wallsOnly = false; }
+    Q.buildRing(B, { ...NONE, R: d.R, ground: {}, units: quiet, cy: { ...CY, cab: keep('cab', n, d.cy?.cab) }, zy: z && { ...z, ...ZY, wall: z.wall.filter(w => w[0] === 'blue' || w[0] === 'rail'), cyl: z.cyl.filter(c => c[0] !== 'ped') },
+      bs: keep('bs', n, d.bs).filter(s => s[3]), yb2: keep('yb2', n, d.yb2), sn: (d.sn || []).filter(s => s[3] === 'cam'), pl: d.pl || [], pw: keep('pw', n, d.pw), yd: keep('yd', n, d.yd), fh: d.fh || [], court: d.court || [] }, all);
+    d.units.forEach((u, i) => Object.assign(u, quiet[i], { lm: u.lm })); // places on the sign sheet were noted on the copies
+  };
+  for (const [n, d] of rings.entries()) { const B = new Placed(d.R > 160 ? 135 : 90), g = new T.Group();
+    try { around(B, d, n); } catch (e) { bad.push('surroundings ' + n + ' ' + e.stack); } B.ground = null; B.wallsOnly = false;
     const one = (id, f, from = want) => { const w = from.get(id); if (!w) return; B.above = w.above ?? -1e9; B.dz = w.base - Z0; B.k = w.scale; B.mark = !!all.get(id)?.lm || id === 'community'; try { f(); } catch (e) { bad.push(id + ' ' + e.message); } };
     for (const u of d.units) { one(u.i, () => Q.buildUnit(B, u, all)); one(u.i, () => Q.buildUnit(B, u, all), lids); } if (d.ase) one('community', () => Q.community(B, d.ase));
     B.build(g, fine); style.leaves(g); scene.add(g); await new Promise(f => setTimeout(f, 10)); }
@@ -116,7 +133,7 @@ if (Q) { // whole buildings of the earlier model on our ground, and its kind of 
   web.trees.forEach(([x, y, z, r, bed], i) => { const low = bed || r < 1.3, [e, , s] = place(x, y, 0), n = -s, h = r * 1.9 + 1.6, w = r * 2.35; B.dz = z - Z0;
     if (!low) B.put('cyl', e, n, -.2, 0, .12 + r * .07, Math.max(h * .5, 3.1), .12 + r * .07, '#6b5b49', 0);
     B.put(low ? 'bush' : Math.hypot(e, n) > 420 ? 'far0' : i % 2 ? 'tree0' : 'tree1', e, n, low ? 0 : Math.max(h * .28, 2.35), i * 2.4 % 6.28, w, w * (low ? .7 : .95), w, LEAF[i % 6], 0); });
-  B.build(g, fine); style.leaves(g); scene.add(g); if (bad.length) console.warn('not drawn', bad);
+  B.build(g, fine); style.leaves(g); scene.add(g); if (bad.length) console.warn('not drawn ' + bad.length + '\n' + [...new Set(bad.map(b => b.replace(/^\d+ /, '')))].slice(0, 6).join('\n'));
 } else { // plants: one lumpy ball per kind, many copies; no ground data far out, so a plain disc
   const ball = new T.IcosahedronGeometry(1, 3), p = ball.attributes.position, v = new T.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(.93 + .16 * Math.sin(v.x * 5 + 1) * Math.cos(v.y * 4.3) + .1 * Math.sin(v.z * 9 + v.x * 7)); p.setXYZ(i, v.x, v.y, v.z * .85); } ball.computeVertexNormals();
@@ -131,8 +148,6 @@ if (Q) { // whole buildings of the earlier model on our ground, and its kind of 
 }
 
 // where one stands
-const floorAt = (x, y) => { const u = Math.min(Math.max((x - G.x) / G.step, 0), G.nx - 1.001), v = Math.min(Math.max((y - G.y) / G.step, 0), G.ny - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * G.nx + i;
-  return (ground[k] * (1 - a) + ground[k + 1] * a) * (1 - b) + (ground[k + G.nx] * (1 - a) + ground[k + G.nx + 1] * a) * b; };
 // 0 open, 1 closed gap, 2 below an arcade, 255 building
 const what = (x, y) => { const i = Math.round((x - G.x) / W.step), j = Math.round((y - G.y) / W.step); return i < 0 || j < 0 || i >= W.nx || j >= W.ny ? 255 : walls[j * W.nx + i]; }, wall = (x, y) => { const v = what(x, y); return v === 1 || v === 255; };
 const near = (x, y) => wall(x, y) || wall(x + .3, y) || wall(x - .3, y) || wall(x, y + .3) || wall(x, y - .3);
