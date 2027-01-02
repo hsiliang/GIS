@@ -20,6 +20,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blender_fronts  # noqa: E402
 import blender_furniture  # noqa: E402
 
 SUN_ELEVATION, SUN_ROTATION = math.radians(48), math.radians(125)  # a clear mid-morning; fixed for repeatability
@@ -557,6 +558,7 @@ def build(folder):
         add_building(b, mats, near if b["area"] else far)
     add_tanks(data["buildings"], mats, near)
     add_facades(folder, mats, near)
+    blender_fronts.add(folder, Nodes, near)
     add_signals(data["signals"], mats, poles)
     blender_furniture.add(data["furniture"], folder / "plates.png", {"mast": mats["mast"], "band": mats["band"], "head": mats["lamp_case"], "green_box": mats["walker_box"]}, poles)
     h, r = data["pole"]["height"], data["pole"]["radius"]

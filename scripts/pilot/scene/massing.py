@@ -124,8 +124,10 @@ def arcade(polygon, edges, depth=ARCADE_DEPTH):
     return strip, [c for c in columns if polygon.buffer(0.05).contains(c)]
 
 
-def raise_building(ident, outline, base, bottom, height, storeys, structure, areas, roof, rooftop, edges):
-    """List of volumes and tanks for one building. `roof` is the record of roofs.read or None."""
+def raise_building(ident, outline, base, bottom, height, storeys, structure, areas, roof, rooftop, edges, read=None):
+    """List of volumes and tanks for one building. `roof` is the record of roofs.read or None.
+    read: {"depth", "head", "columns"} of an arcade that was read from a video, instead of the usual one."""
+    read = read or {}
     top, light = base + height, structure == "metal" or (storeys is None and height < 6)
     plain = (roof or {}).get("colour")
     sheet = (roof or {}).get("sheet")
@@ -138,13 +140,13 @@ def raise_building(ident, outline, base, bottom, height, storeys, structure, are
     out, tanks, free = [], [], None
     for g, z, f in bodies:
         why = "map"
-        opening = arcade(g, edges) if edges and f >= 2 and z - base >= 5.5 and main <= 14 else None
+        opening = arcade(g, edges, read.get("depth", ARCADE_DEPTH)) if edges and f >= 2 and z - base >= 5.5 and main <= 14 else None
         if opening:
-            head = base + min(3.9, max(3.0, storey))
+            head = base + (read.get("head") or min(3.9, max(3.0, storey)))
             out += [volume(p, bottom, head, "wall", "roof", why, plain) for p in parts_of(g.difference(opening[0]), 0.3)]
             out.append(volume(g, head, z, "wall", "roof", "street", plain, under=True))
             out += [volume(p, bottom, base + 0.15, "walk", "walk", "street") for p in parts_of(opening[0], 0.3)]
-            out += [volume(c, bottom, head, "column", "column", "street") for c in opening[1]]
+            out += [volume(c, bottom, head, "column", "column", "street") for c in (opening[1] if read.get("columns", True) else [])]
         else:
             out.append(volume(g, bottom, z, "wall", "roof", why, plain))
         if f == main and z == top and (free is None or g.area > free.area):

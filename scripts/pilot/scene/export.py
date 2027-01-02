@@ -30,7 +30,7 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, facade, furniture, green, massing, roofs, signs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
 from pilot.common.crs import to_tm2  # noqa: E402
 from pilot.vector import signals as lights, street_things as things  # noqa: E402
@@ -78,7 +78,7 @@ def arcade_lines(ws, offset):
             and w.tags.get("bridge", "no") == "no" and not w.highway.endswith("_link")]
 
 
-def buildings(ws, ds, ter, mine, road):
+def buildings(ws, ds, ter, mine, road, read):
     """[{"id", "area", "base", "storey_m", "volumes", "tanks"}], counts, the photo, outlines as the photo shows them"""
     shapes = ds.shapes("buildings")
     changes = read_json(ws.work / "layers/refined/extra/changes.json")["buildings"]
@@ -102,12 +102,17 @@ def buildings(ws, ds, ter, mine, road):
         if any(s.distance(g) < 30 for s in streets):
             around = unary_union([polys[i] for i in near.query(g.buffer(32)) if polys[i] is not g])
             edges = massing.front_edges(g, streets, road, around)
+        front = read.get(ident)
+        arcade = (front or {}).get("arcade")
+        if front:  # what a video shows counts more than the rule for the street
+            edges = [(front["a"], front["b"], front_mesh.outward(front))] if arcade else []
+            arcade = arcade and {"depth": arcade["depth"], "head": arcade.get("head") and front_record.real_height(front, arcade["head"]), "columns": not any(p["kind"] == "column" for p in front["parts"])}
         here = [(a.intersection(g), f) for a, f in areas.get(ident, []) if a.intersects(g)]
         roof = roofs.read(photo, g, height)
         leaned = affinity.translate(g, *photo.shift(g.centroid.x, g.centroid.y, height))
         seen += [g, unary_union([g, leaned]).convex_hull if g.area < 400 else leaned]
         vols, tanks = massing.raise_building(ident, g, base, bottom, height, p["floors"], p["structure"], here, roof,
-                                             changes[ident]["rooftop_storey"], edges)
+                                             changes[ident]["rooftop_storey"], edges, arcade)
         source = next((e for e in p["provenance"] if e["attribute"] == "height"), {})
         n = p["floors"] or max(1, round(height / 3.2))
         out.append({"id": ident, "area": ident in mine, "base": base, "top": base + height, "bottom": bottom,
@@ -148,7 +153,7 @@ def seen_walls(ws):
     return out
 
 
-def fronts(ws, ds, shapes, builds, mine, road, ways):
+def fronts(ws, ds, shapes, builds, mine, road, ways, read):
     """Box table of everything on the outer walls of the area's buildings; sets b["wall_rgb"]."""
     main = {g.wkb for g in arcade_lines(ws, ds.offset)}
     kind = {w: "street" for w in ("primary", "secondary", "tertiary")}
@@ -164,6 +169,9 @@ def fronts(ws, ds, shapes, builds, mine, road, ways):
         bodies = [v for v in b["volumes"] if v["wall"] in ("wall", "sheet") and v["why"] in ("map", "street") and v["z1"] > b["base"] + 2.3]
         open_sides = [(q[0], q[1], massing.ARCADE_DEPTH) for q in b.pop("open_sides")] if any(v["under"] for v in bodies) else []
         walls = around.walls(i, g, open_sides)
+        if b["id"] in read:  # this wall is built from its record
+            count["wall read from the video"] += 1
+            walls = [e for e in walls if not front_mesh.same_wall(read[b["id"]], e["a"], e["b"])]
         for e in walls:
             u = np.subtract(e["b"], e["a"]) / math.dist(e["a"], e["b"])
             inside = Point((e["a"][0] + e["b"][0]) / 2 - u[1] * 0.3, (e["a"][1] + e["b"][1]) / 2 + u[0] * 0.3)
@@ -363,7 +371,10 @@ def main(argv=None, root=cfgmod.ROOT):
     polys = [g for _, g in shapes]
     road = unary_union([g for _, g in ds.shapes("road_surface")])
     ter = terrain(ws, ds.offset, unary_union([*polys, road]).bounds)
-    builds, made, photo, seen = buildings(ws, ds, ter, mine, road)
+    read, unsound = front_mesh.load(ws.root / "local/fronts", ws.work / "packs")
+    for k, v in unsound.items():
+        print("front record left out:", k, v)
+    builds, made, photo, seen = buildings(ws, ds, ter, mine, road, read)
     arrays = {}
     arrays["road_v"], arrays["road_f"] = drape.surface(road, ter)
     ways = osm.load(ws.raw / "osm/osm.json", ds.offset)
@@ -403,7 +414,12 @@ def main(argv=None, root=cfgmod.ROOT):
             k = f"paint_{color}" + ("" if lift == PAINT else "_yard")
             arrays[k + "_v"], arrays[k + "_f"] = v, f
     np.savez_compressed(out / "scene.npz", **arrays)
-    rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways)
+    rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways, read)
+    levels = {b["id"]: {"top": b["top"], "ground": float(ter.at([tuple((p + q) / 2 for p, q in zip(read[b["id"]]["a"], read[b["id"]]["b"]))])[0]) + KERB} for b in builds if b["id"] in read}
+    table, sheets, made["read_fronts"] = front_mesh.arrays(read, levels)
+    np.savez_compressed(out / "fronts.npz", **table)
+    for k, im in enumerate(sheets):
+        im.save(out / f"signs_{k}.png")
     dressed = facade.meshes(rows)
     np.savez_compressed(out / "facade.npz", **{f"{m}_{k}": v for m, d in dressed.items() for k, v in d.items()})
     signs.sheets(out)

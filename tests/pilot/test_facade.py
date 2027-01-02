@@ -49,6 +49,8 @@ class WallKinds(unittest.TestCase):
 
 class Boxes(unittest.TestCase):
     def test_no_air_conditioner_before_a_sign(self):
+        facade.INVENTED_SIGNS = True
+        self.addCleanup(setattr, facade, "INVENTED_SIGNS", False)
         at = lambda r: dict(zip(facade.COLUMNS, r))  # noqa: E731
         for k in range(40):
             rows = [at(r) for r in dressed(ident=f"S{k}")]

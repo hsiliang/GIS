@@ -1,9 +1,9 @@
 """Windows, shop fronts, signs, air conditioners and the like on the outer walls, as plain boxes.
 
 What is known: the walls, the number of storeys, which walls face a street, where arcades were seen, and the wall
-colour of the fronts read from the walk video (footage/fronts.py). What is NOT known is where each window, sign or
+colour of the fronts read from the walk video (footage/fronts.py). Fronts with a record (front_record.py) are not drawn here. What is NOT known is where each window, sign or
 air conditioner hangs: they are drawn by chance (fixed per building) with the shares counted on 47 straightened fronts
-of one main street. Signs carry common trade words, never the name of a real shop.
+of one main street. Signs with common trade words can be switched on (INVENTED_SIGNS); real signs come from the records.
 
 Everything is a box in the frame of its wall: u along the wall (left to right from outside), v up, w outwards.
 """
@@ -14,6 +14,7 @@ import numpy as np
 import shapely
 
 # shares counted by eye on the straightened fronts of the walk
+INVENTED_SIGNS = False  # the scene is meant as a record: a house that no video shows gets no sign at all
 SHARE = {"board": 0.85, "fin": 0.45, "ac": 0.35, "cage": 0.30}
 # wall colours read there (sRGB); used for the buildings that no video shows
 WALLS = [(203, 196, 186), (186, 181, 172), (150, 148, 140), (222, 222, 220), (190, 168, 158), (158, 150, 142), (176, 170, 150), (142, 136, 132), (208, 190, 176), (160, 160, 162)]
@@ -148,7 +149,7 @@ def shop_front(wall, style, dice, head, back, shops, fin_room):
             wall.box("frame", u0 + 1.3, u1, min(top, 2.75), min(top, 2.75) + 0.25, w, w + 0.25, (150, 150, 148))
             if not back and dice.random() < 0.45:
                 wall.box("sheet", u0 - 0.1, u1 + 0.1, top + 0.02, top + 0.05, 0.0, 0.95, dice.choice(SHEETS), drop=0.3)
-        if shop and dice.random() < SHARE["board"]:
+        if shop and dice.random() < SHARE["board"] and INVENTED_SIGNS:
             v0 = head - 0.15
             wall.box("board", i * bay + 0.12, (i + 1) * bay - 0.12, v0, v0 + min(1.05, bay / 4), 0.0, 0.22, (255, 255, 255), cell=dice.randrange(WIDE))
             if fin_room > v0 + 4.2 and dice.random() < SHARE["fin"]:
