@@ -19,6 +19,9 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blender_furniture  # noqa: E402
+
 SUN_ELEVATION, SUN_ROTATION = math.radians(48), math.radians(125)  # a clear mid-morning; fixed for repeatability
 
 
@@ -252,6 +255,15 @@ def striped_pole():
     return m.done(m.scaled(c, m.noise(2.0, 0.8, 1.1)), 0.8)
 
 
+def warning_band():
+    """Reflecting sheet with slanting yellow and black stripes, 20 cm each, as on the posts in the walk video."""
+    m = Nodes("warning_band")
+    at = m.node("ShaderNodeSeparateXYZ")
+    m.put(at.inputs[0], m.node("ShaderNodeUVMap", uv_map="along").outputs[0])
+    slant = m.math("ADD", m.math("DIVIDE", at.outputs[1], 0.4), at.outputs[0])
+    return m.done(m.mix(m.math("GREATER_THAN", m.math("FRACT", slant), 0.5), (0.02, 0.02, 0.02, 1), (0.80, 0.50, 0.02, 1)), 0.4)
+
+
 def lamp(name, colour, glow):
     m = Nodes("lamp_" + name)
     if glow:
@@ -420,7 +432,8 @@ def materials(folder):
         "leaves": leaves("leaves", 0), "hedge": leaves("hedge", 0.2), "bark": plain("bark", (0.10, 0.075, 0.05), 3.0, 0.3),
         "kerb": plain("kerb", (0.42, 0.42, 0.40), 1.0, 0.2), "white": plain("paint_white", (0.72, 0.72, 0.70), 2.0, 0.2, 0.7),
         "yellow": plain("paint_yellow", (0.68, 0.46, 0.06), 2.0, 0.2, 0.7), "red": plain("paint_red", (0.42, 0.035, 0.03), 2.0, 0.2, 0.7),
-        "pole": striped_pole(), "mast": plain("signal_mast", (0.45, 0.46, 0.46), 1.0, 0.15, 0.45), "housing": plain("signal_housing", (0.02, 0.06, 0.035), 1.0, 0.1, 0.5),
+        "pole": striped_pole(), "mast": plain("signal_mast", (0.45, 0.46, 0.46), 1.0, 0.15, 0.45), "housing": plain("signal_housing", (0.012, 0.016, 0.014), 1.0, 0.1, 0.5), "band": warning_band(), "lamp_case": plain("lamp_case", (0.30, 0.31, 0.32), 1.0, 0.1, 0.4),
+        "walker_box": plain("walker_box", (0.01, 0.10, 0.045), 1.0, 0.1, 0.5),
         **{f"lamp_{n}": lamp(n, c, g) for n, c, g in (("red", (1.0, 0.03, 0.02), 6.0), ("yellow", (0.09, 0.06, 0.005), 0.0), ("green", (0.05, 1.0, 0.45), 5.0),
                                                      ("dark", (0.02, 0.02, 0.02), 0.0))}}
 
@@ -545,6 +558,7 @@ def build(folder):
     add_tanks(data["buildings"], mats, near)
     add_facades(folder, mats, near)
     add_signals(data["signals"], mats, poles)
+    blender_furniture.add(data["furniture"], folder / "plates.png", {"mast": mats["mast"], "band": mats["band"], "head": mats["lamp_case"], "green_box": mats["walker_box"]}, poles)
     h, r = data["pole"]["height"], data["pole"]["radius"]
     ring = [(math.cos(a), math.sin(a)) for a in (2 * math.pi * i / 10 for i in range(10))]
     v = [(r * x, r * y, -0.3) for x, y in ring] + [(0.65 * r * x, 0.65 * r * y, h) for x, y in ring]

@@ -30,9 +30,10 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, facade, green, massing, roofs, signs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, furniture, green, massing, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
-from pilot.vector import signals as lights  # noqa: E402
+from pilot.common.crs import to_tm2  # noqa: E402
+from pilot.vector import signals as lights, street_things as things  # noqa: E402
 
 STEP, MARGIN = 10.0, 60.0
 SMOOTH = 15.0                   # metres; the 20 m terrain and single spot heights leave waves that no street has
@@ -178,12 +179,7 @@ def signal_masts(ws, road, solid, ter):
     """Signal poles at junctions that OpenStreetMap lists as signalled; where the poles stand is a rule (vector/signals.py)."""
     extra = ws.work / "layers/refined/extra"
     nodes = np.array(read_json(extra / "signal_nodes.json")).reshape(-1, 2)
-    groups = []
-    for p in nodes:  # nodes of one junction
-        near = [g for g in groups if min(math.dist(p, q) for q in g) < 22]
-        merged = [tuple(p), *[q for g in near for q in g]]
-        groups = [g for g in groups if g not in near] + [merged]
-    middles = [tuple(np.mean(g, axis=0)) for g in groups]
+    middles = things.middles(nodes)
     found = []
     for a in read_json(extra / "approaches.json"):
         j = min(middles, key=lambda q: math.dist(q, a["middle"]), default=None)
@@ -191,10 +187,68 @@ def signal_masts(ws, road, solid, ter):
             found.append({**a, "junction": j})
     shapely.prepare(road)
     shapely.prepare(solid)
-    out = lights.place(found, road, solid)
+    f = ws.root / "local/street_things.json"
+    seen = [things.mast(s["at"], s["towards"], s["arm"], s["side"]) for s in things.settled(read_json(f)["signals"] if f.exists() else [], road, solid)]
+    out = seen + [p for p in lights.place(found, road, solid) if all(math.dist(p["at"], q["at"]) > 3 for q in seen)]
     for p in out:
         p["z"] = float(ter.at([p["at"]])[0]) + KERB
     return out
+
+
+def street_furniture(ws, ds, ways, road, solid, poles, masts, ter, file):
+    """Lamps, signs, pedestrian signals and bus stops (vector/street_things.py) as parts for Blender, and their counts."""
+    f = ws.root / "local/street_things.json"
+    eye = read_json(f) if f.exists() else {"lamps": [], "signs": [], "zone": [], "zone_m": 0}
+    zone = shapely.LineString(eye["zone"]).buffer(eye["zone_m"]) if len(eye["zone"]) > 1 else Point()
+    for g in (road, solid, zone):
+        shapely.prepare(g)
+    inside = shapely.box(*road.bounds).buffer(-20).intersection(ter.box)
+    streets = [w for w in osm.roads(ways) if w.line.within(inside)]
+    made, parts = Counter(), furniture.Parts()
+    height = lambda at: float(ter.at([at])[0]) + KERB  # noqa: E731
+    posts = [tuple(m["at"]) for m in masts] + [(p[1], p[2]) for p in poles]
+    main = things.apart(things.lamps(streets, road, solid, things.settled(eye["lamps"], road, solid), zone), posts)
+    for p in main:
+        parts.street_lamp(p["at"], height(p["at"]), p["over"])
+        made[f"lamp {p['seen']}"] += 1
+    lane = things.lamps_on_poles([(p[1], p[2]) for p in poles if inside.contains(Point(p[1:3]))], main, road)
+    for p in lane:
+        parts.lane_lamp(p["at"], height(p["at"]), p["over"])
+        made["lamp on a power pole, rule"] += 1
+    stops = [e for e in read_json(ws.raw / "osm/osm.json")["elements"] if e["type"] == "node" and e.get("tags", {}).get("highway") == "bus_stop"]
+    stops = [tuple(np.subtract(to_tm2(e["lon"], e["lat"]), ds.offset)) for e in stops]
+    stops = [p for p in stops if inside.contains(Point(p))]
+    signs_ = [{**s, "seen": "photo"} for s in things.settled(eye["signs"], road, solid)]
+    on_post = [s for s in signs_ if not s.get("on")]
+    rule = [*things.bus_stops(stops, road, solid, streets), *things.one_way_signs(streets, road, solid), *things.speed_signs(streets, road, solid),
+            *things.name_plates(streets, road, solid)]
+    rule = [r for r in rule if r["seen"] == "map" or not zone.contains(Point(r["at"]))]
+    taken = posts + [p["at"] for p in main] + [s["at"] for s in on_post]
+    for s in signs_ + things.apart(rule, taken):
+        parts.sign(s, height(s["at"]))
+        for p in s["plates"]:
+            made[f"sign {p.split(':')[0]} {s['seen']}"] += 1
+    groups = {}
+    for p, g in ds.shapes("markings"):
+        if p["code"] == "crosswalk_ladder":
+            groups.setdefault(p["group"], []).append(g)
+    nodes = things.middles(np.array(read_json(ws.work / "layers/refined/extra/signal_nodes.json")).reshape(-1, 2))
+    for bars in groups.values():
+        if len(bars) < 4 or min((shapely.union_all(bars).distance(Point(n)) for n in nodes), default=99) > 22:
+            continue
+        for at, towards in things.crosswalk_ends(bars, road, solid):
+            near = min((m for m in masts), key=lambda m: math.dist(m["at"], at), default=None)
+            on = near is not None and math.dist(near["at"], at) < 3.5
+            axis = int(round(math.degrees(math.atan2(towards[1], towards[0])) / 90)) % 2
+            at = near["at"] if on else at
+            parts.walker_light(at, height(at), towards, go=axis != 0, post=not on)
+            made["pedestrian signal, rule"] += 1
+    for m in masts:
+        parts.band(m["at"], m["z"])
+    feet = [Point(t[:2]) for t in parts.tubes if t[7] == "mast" and t[0] == t[3] and t[1] == t[4]]
+    made["posts"], made["posts_on_road"] = len(feet), sum(road.contains(p) for p in feet)
+    made["posts_in_buildings"] = sum(solid.contains(p) for p in feet)
+    return parts.done(file), dict(made)
 
 
 def checks(polys, road, ter, builds):
@@ -365,7 +419,9 @@ def main(argv=None, root=cfgmod.ROOT):
     pairs = wires.join([p[1:3] for p in poles], streets, unary_union(polys))
     hanging = wires.strands([p[1:] for p in poles], pairs)
     masts = signal_masts(ws, road, unary_union(polys), ter)
+    parts, made["furniture"] = street_furniture(ws, ds, ways, road, unary_union(polys), poles, masts, ter, out / "plates.png")
     write_json(out / "scene.json", {
+        "furniture": parts,
         "signals": masts,
         "wires": hanging,        "fps": args.fps, "pole": {"height": POLE_H, "radius": POLE_R, "assumed": True}, "poles": poles, "trees": trees, "piers": deck["piers"] if deck else [], "buildings": builds,
         "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps), "checks": found, "made": made}, indent=None)
