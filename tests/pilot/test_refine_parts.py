@@ -7,7 +7,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 
 from tests.pilot import helpers  # noqa: F401
-from pilot.vector import markings, paint_sites, poles, regularize, relief
+from pilot.vector import markings, paint_shapes, paint_sites, poles, regularize, relief
 
 
 def turned(polygon, degrees, about=(0, 0)):
@@ -175,7 +175,7 @@ class Markings(unittest.TestCase):
         self.assertEqual(paint_sites.same_place(sites, [box(0, 0, 4, 9), box(1, 0, 5, 9), box(40, 0, 44, 9)]), [1, 2])
 
     def test_arrow_size(self):
-        a = markings.draw_arrow("straight", (0, 0), (0, 1))
+        a = paint_shapes.arrow("straight", (0, 0), (0, 1))
         x0, y0, x1, y1 = a.bounds
         self.assertTrue(a.is_valid)
         self.assertAlmostEqual(y1 - y0, 5.0, 6)

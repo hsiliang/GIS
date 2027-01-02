@@ -10,6 +10,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from pilot.common import standards  # noqa: E402
 from pilot.vector import markings, paint_lanes, paint_plan, paint_shapes, signals  # noqa: E402
 
 
@@ -53,7 +54,36 @@ class Shapes(unittest.TestCase):
             x0, y0, x1, y1 = paint_shapes.arrow(kind, (0, 0), (1, 0)).bounds
             self.assertLessEqual(x1, 0.3)
             self.assertAlmostEqual(x0, -5.0, delta=0.01)
-            self.assertEqual(np.sign(round(y1 + y0, 1)), side, kind)
+            self.assertAlmostEqual(y0 + y1, 0, delta=0.01)
+            g = paint_shapes.arrow(kind, (0, 0), (1, 0))
+            self.assertEqual(round(float(np.sign(round(g.intersection(box(-4.9, -2, -4.5, 2)).centroid.y, 2)))), -side, kind)  # shaft on the far side
+
+    def test_arrows_have_the_sizes_of_the_figures(self):
+        for kind, width, area in (("straight", 0.90, 1.62), ("left", 1.20, None), ("left_right", 2.20, None), ("straight_left", 1.65, None), ("all", 2.30, None)):
+            x0, y0, x1, y1 = paint_shapes.arrow_figure(kind).bounds
+            self.assertAlmostEqual(x1 - x0, width, delta=0.005, msg=kind)
+            self.assertAlmostEqual(y1 - y0, 5.0, delta=0.005, msg=kind)
+            self.assertEqual(paint_shapes.arrow_figure(kind).geom_type, "Polygon")
+            if area:
+                self.assertAlmostEqual(paint_shapes.arrow_figure(kind).area, area, delta=0.06, msg=kind)
+
+    def test_symbols_and_figures_have_their_legal_size(self):
+        for name, d in standards.load("road_markings")["shapes"].items():
+            x0, y0, x1, y1 = paint_shapes.glyph(name).bounds
+            self.assertAlmostEqual(x1 - x0, d["size_m"][0], delta=0.03, msg=name)
+            self.assertAlmostEqual(y1 - y0, d["size_m"][1], delta=0.07, msg=name)
+
+    def test_words_along_the_road_start_at_the_far_end(self):
+        got = paint_shapes.lettering("禁行機車", (0, 0), (0, 1), along=True, gap=1.0)
+        y = [g.centroid.y for g in got]
+        self.assertEqual(y, sorted(y, reverse=True))   # article 150: from far to near
+        self.assertAlmostEqual(max(g.bounds[3] for g in got) - min(g.bounds[1] for g in got), 13.0, delta=0.05)
+
+    def test_stop_box_has_broad_ends_and_thin_sides(self):
+        g = paint_shapes.stop_box([(0, 0), (0, 3), (-5, 3), (-5, 0)])
+        cut = lambda a, b: g.intersection(LineString([a, b])).length  # noqa: E731
+        self.assertAlmostEqual(cut((1, 1.5), (-2, 1.5)), 0.20, delta=0.01)
+        self.assertLessEqual(cut((-2.5, -1), (-2.5, 1)), 0.16)
 
     def test_yellow_box_stays_inside_and_stalls_have_the_legal_pitch(self):
         corners = [(0, 0), (10, 0), (10, 6), (0, 6)]

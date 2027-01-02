@@ -38,6 +38,7 @@ from pilot.vector import signals as lights, street_things as things  # noqa: E40
 STEP, MARGIN = 10.0, 60.0
 SMOOTH = 15.0                   # metres; the 20 m terrain and single spot heights leave waves that no street has
 BED = 0.35                      # assumed height of planted strips in the road
+WORN = 0.6                      # wear read from the photo's contrast, 0 to 1; from here on paint is drawn faded
 KERB, PAINT = 0.12, 0.02        # assumed kerb height; paint above the road so that the two never flicker
 SKIRT = 0.5                     # walls go this far into the ground, so that no gap shows on a slope
 POLE_H, POLE_R = 10.0, 0.15     # assumed; no source gives pole heights
@@ -303,7 +304,7 @@ def deck_clashes(deck, builds, polys):
     return out
 
 
-def shots(ws, area, links, polys, ter, fps):
+def shots(ws, area, links, polys, ter, fps, read):
     """Camera paths as data (docs/04, part 5), so that the same move can be rendered again in another style."""
     x0, y0, x1, y1 = area.bounds
     cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) * 0.72
@@ -364,6 +365,14 @@ def shots(ws, area, links, polys, ter, fps):
         shot = line and drive(name, line, up, ahead, drop, 10, clear)
         if shot:
             out.append(shot)
+    path = front_mesh.walk(read)
+    shot = path and drive("shops", LineString(path), 3.0, 20, -1.6, 20, 3)
+    if shot:  # the view swings slowly from one row of fronts to the other
+        for i, k in enumerate(shot["keys"]):
+            dx, dy = k["look"][0] - k["at"][0], k["look"][1] - k["at"][1]
+            s = 0.55 * math.sin(2 * math.pi * i / len(shot["keys"]))
+            k["look"][0], k["look"][1] = k["look"][0] - dy * s, k["look"][1] + dx * s
+        out.append(shot)
     return out
 
 
@@ -419,8 +428,9 @@ def main(argv=None, root=cfgmod.ROOT):
     wet = shapely.contains_xy(water, xy[:, 0], xy[:, 1]) | ~shapely.contains_xy(ter.box, xy[:, 0], xy[:, 1])
     trees = [[round(float(v), 2) for v in (x, y, z + (BED if b else KERB), r)] + [int(b)] for (x, y, r), z, b, w in zip(xy, ter.at(xy[:, :2]), in_bed, wet) if not w]
     arrays["kerb_v"], arrays["kerb_f"] = drape.kerb(road.boundary, ter, KERB)
-    for color in ("white", "yellow", "red"):
-        paint = unary_union([g for p, g in ds.shapes("markings") if p["color"] == color])
+    for color, old in (("white", False), ("yellow", False), ("red", False), ("white", True), ("yellow", True)):
+        paint = unary_union([g for p, g in ds.shapes("markings") if p["color"] == color and (color != "red" and (p.get("wear") or 0) >= WORN) == old])
+        color += "_old" if old else ""
         for part, lift in ((paint.intersection(road.difference(beds)), PAINT), (paint.difference(road), KERB + PAINT)):  # bays may lie on yards
             v, f = drape.surface(part, ter, lift)
             k = f"paint_{color}" + ("" if lift == PAINT else "_yard")
@@ -452,7 +462,7 @@ def main(argv=None, root=cfgmod.ROOT):
         "furniture": parts,
         "signals": masts,
         "wires": hanging,        "fps": args.fps, "pole": {"height": POLE_H, "radius": POLE_R, "assumed": True}, "poles": poles, "trees": trees, "piers": deck["piers"] if deck else [], "buildings": builds,
-        "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps), "checks": found, "made": made}, indent=None)
+        "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps, read), "checks": found, "made": made}, indent=None)
     print({**found, **made, "wire_spans": len(pairs), "signal_poles": len(masts), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
     return 0
 

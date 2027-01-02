@@ -45,7 +45,7 @@
 | `pilot_local.json` | 舊專案資料夾、基準值、行政區、區域圖層代碼（`tile_layers`） | `schemas/local_settings` |
 | `private_terms.json` | `{"terms": [...]}`，不得出現在公開檔案的字串 | 至少一項，每項至少 2 字 |
 | `media_sources.json` | 可以讀取的媒體與代號 | `schemas/media_sources` |
-| `paint_seen.json` | 人工從影像讀到的標線位置 | `refine.py build` |
+| `paint_seen.json` | 人工從影像讀到的標線位置（`items` 單一標線，`streets` 整條道路） | `refine.py build` |
 | `kerb_seen.json` | 人工從影片讀到的路緣、停放帶寬度與矮灌木位置 | `refine.py build` |
 | `arcade_streets.json` | 影片看得到騎樓的路名與依據 | `scene/export.py` |
 | `official_heights.csv` | 人工在官方 3D 網頁讀到的樓高：`building_id,height_m,read_on,note` | `schemas/official_heights` |
@@ -106,7 +106,7 @@
 | 電桿 | 用 1/1000 圖的電桿符號定位，台電資料只提供「有哪些桿」 | `vector/poles.py` |
 | 道路分類 | 國土利用調查第 3 類決定是不是道路；其他圖資只決定是哪一種路 | `vector/road_class.py` |
 | 斷路判定 | 在 1/1000 圖上找不穿牆的通路，不用 OSM 自證 | `vector/passage.py` |
-| 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py`、`paint_lanes.py`、`paint_shapes.py`、`paint_plan.py` |
+| 標線 | 尺寸取自 `data/standards`，位置要有照片證據 | `vector/markings.py`、`paint_sites.py`、`paint_lanes.py`、`paint_shapes.py`、`paint_plan.py`、`paint_streets.py`（整條讀取）、`paint_check.py`（一致性檢查） |
 
 輸出 `layers/refined/`：`buildings`、`road_surface`、`poles`、`markings`、`road_links`，以及 `extra/` 的 `changes.json`、`height_review.json`（來源互相矛盾的樓高）、`links_not_joined.json`、`road_widths.json`、`crossings.json`、`summary.json`。
 

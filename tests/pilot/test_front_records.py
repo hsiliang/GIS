@@ -17,6 +17,19 @@ def record(**k):
 
 
 class Records(unittest.TestCase):
+    def test_walk_stays_between_the_rows(self):
+        r = {}
+        for i in range(12):
+            y = i * 10.0
+            r[f"l{i}"] = {"a": (0.0, y), "b": (0.0, y + 8), "signs": [0]}            # looks to +x
+            r[f"r{i}"] = {"a": (16.0, y + 8), "b": (16.0, y), "signs": [0] * (4 if i > 5 else 1)}
+        path = front_mesh.walk(r, 50.0)
+        self.assertEqual(len(path), 6)
+        for x, _ in path:
+            self.assertAlmostEqual(x, 8.0, 3)
+        self.assertGreater(min(y for _, y in path), 45)
+        self.assertIsNone(front_mesh.walk({k: v for k, v in r.items() if k[0] == "l"}))
+
     def test_round_sign_has_a_round_body(self):
         sign = {"form": "fin", "u": 1.0, "z0": 3.0, "z1": 4.0, "out0": 0.2, "out1": 1.2, "thick": 0.2, "seen": "seen", "text": [], "art": {"ops": [{"op": "ellipse", "x": 50, "y": 50, "w": 98, "h": 98, "fill": "#ffffff"}]}}
         r = {"building": "P1-B00001", "captures": [], "surface": [], "parts": [], "signs": [sign]}

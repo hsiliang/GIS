@@ -74,6 +74,32 @@ def arrays(records, builds):
     return out, sheets, {"fronts": len(records), "parts": sum(len(r["parts"]) for r in records.values()), "signs": len(arts), "faces": len(mat), "sheets": len(sheets)}
 
 
+def walk(records, longest=200.0, step=10.0):
+    """[(x, y)] down the middle of the street between the two rows of recorded fronts, where most signs are; None
+    without two rows. Every point is as far from the fronts on the left as from those on the right."""
+    if len(records) < 4:
+        return None
+    mid = np.array([((r["a"][0] + r["b"][0]) / 2, (r["a"][1] + r["b"][1]) / 2) for r in records.values()])
+    out, signs = np.array([outward(r) for r in records.values()]), np.array([len(r["signs"]) for r in records.values()])
+    axis = np.linalg.svd(mid - mid.mean(0))[2][0]
+    side = np.array([-axis[1], axis[0]])
+    t, off, left = (mid - mid.mean(0)) @ axis, (mid - mid.mean(0)) @ side, out @ side < 0
+    if left.all() or not left.any():
+        return None
+    at = np.arange(max(t[left].min(), t[~left].min()), min(t[left].max(), t[~left].max()), step)
+    rows = []
+    for row in (left, ~left):
+        k = np.argsort(t[row])
+        rows.append(np.interp(at, t[row][k], off[row][k]))
+    middle = (rows[0] + rows[1]) / 2
+    n = min(len(at), int(longest / step) + 1)
+    if n < 4:
+        return None
+    first = max(range(len(at) - n + 1), key=lambda i: signs[(t >= at[i]) & (t <= at[i + n - 1])].sum())
+    middle = np.convolve(np.pad(middle, 2, mode="edge"), np.ones(5) / 5, "valid")[first:first + n]
+    return [tuple(mid.mean(0) + axis * a + side * m) for a, m in zip(at[first:first + n], middle)]
+
+
 def outward(r):
     ux, uy = ((r["b"][k] - r["a"][k]) / math.dist(r["a"], r["b"]) for k in (0, 1))
     return uy, -ux

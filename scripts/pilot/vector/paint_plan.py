@@ -33,42 +33,71 @@ def confirmed(sites):
 
 
 def bars_of(c, rules):
+    """[(bar, seen)] from kerb to kerb. Bars beyond the span that the photo shows (shade, vehicles, worn paint) are
+    drawn as well, because a crosswalk ends at the kerb, but they are marked as not seen."""
     gap = min(0.8, max(0.4, c["period"] - 0.4)) if c["period"] else None
     bars = markings.draw_crosswalk(c["middle"], c["direction"], c["width"] - 0.6, c["length"], gap, rules, c["skew"], c["phase"])
-    return markings.within(bars, c["middle"], c["direction"], c["span"]) if c["span"] else bars
+    seen = {id(b) for b in (markings.within(bars, c["middle"], c["direction"], c["span"]) if c["span"] else bars)}
+    return [(b, id(b) in seen) for b in bars]
 
 
-def in_front(c, a, rules):
-    """[(code, polygon)] stop line and scooter box that `paint_sites.approach` saw in front of crosswalk c."""
-    if not a or not a["stop"] or a["reach"][1] - a["reach"][0] < 2.0:
+def in_front(c, a, rules, centre=None):
+    """[(code, polygon)] stop line and scooter box that `paint_sites.approach` saw in front of crosswalk c. They end
+    at the centre line (centre: paint_check.Middle): the other half of the road belongs to the oncoming traffic."""
+    if not a or not a["stop"]:
         return []
     u = np.array(c["direction"]) * a["towards"]
     at = lambda back: tuple(np.array(c["middle"]) - u * back)  # noqa: E731
     right, left = a["reach"]
+    o = centre.offset(Point(at(a["stop"] + 4)), tuple(u), 30.0) if centre is not None else None
+    if o is not None:
+        left = min(left, o)
+    if left - right < 2.0:
+        return []
     out = [("stop_line", markings.draw_stop_line(at(a["stop"]), u, left, right, rules))]
     if a["box"]:
-        n = np.array([-u[1], u[0]])
-        corners = [tuple(np.array(at(b)) + n * o) for b, o in ((a["stop"], left), (a["stop"], right), (a["box"], right), (a["box"], left))]
-        out.append(("scooter_stop_box", paint_shapes.outline(corners, 0.15)))
+        n, first, far = np.array([-u[1], u[0]]), a["stop"] + 0.3, max(a["box"], a["stop"] + 2.8)
+        corners = [tuple(np.array(at(b)) + n * o) for b, o in ((first, right), (first, left - 0.15), (far, left - 0.15), (far, right))]
+        out.append(("scooter_stop_box", paint_shapes.stop_box(corners, rules)))
     return out
 
 
+def one_side(chain, centre, least=2.4):
+    """Which dashes of a lane line stay. All dashes lie on the same side of the centre line and keep a lane's width
+    from it: a chain of bright spots that wanders over the centre line is cut there, its longer part remains."""
+    o = [centre.offset(Point(m), tuple(u), 45.0, 11.0) for m, u in zip(chain["middles"], chain["directions"])]
+    side = [None if v is None else 0 if abs(v) < least else 1 if v > 0 else -1 for v in o]
+    runs, run = [], []
+    for i, s in enumerate(side):
+        if s == 0 or run and s is not None and any(side[j] not in (None, s) for j in run):
+            runs.append(run)
+            run = []
+        if s != 0:
+            run.append(i)
+    keep = max([*runs, run], key=len)
+    return [i in keep for i in range(len(side))]
+
+
 def lanes(ways, rasters, road, taken, centre, half=11.0):
-    """Dashed lane lines seen dash by dash; not on the centre line, nor across anything already drawn."""
+    """Dashed lane lines seen dash by dash: on one side of the centre line (centre: paint_check.Middle), a lane's width
+    from it and from each other, and not across anything already drawn."""
     wide = {"primary", "secondary", "tertiary", "primary_link", "secondary_link", "unclassified"}
     inner, out, used = road.buffer(-0.3), [], []
     shapely.prepare(inner)
-    yellow, block = unary_union(centre).buffer(0.9), unary_union(taken) if taken else Point()
+    block = unary_union(taken) if taken else Point()
+    shapely.prepare(block)
     for w in ways:
         if w.highway not in wide or w.line.length < 35:
             continue
         for c in paint_lanes.dashes(w.line, rasters, half):
             polys = paint_lanes.draw(c)
-            ok = [inner.contains(p) and not p.intersects(block) and p.intersection(yellow).area < 0.5 * p.area and all(p.distance(q) > 1.0 for q in used) for p in polys]
+            near = [q for q in used if q[0].distance(LineString(c["middles"])) < 2.4]
+            fits = one_side(c, centre) if w.tags.get("oneway") != "yes" else [True] * len(polys)
+            ok = [f and inner.contains(p) and not p.intersects(block) and all(p.distance(q) > 2.4 or p.distance(q) > 1.0 and q.centroid.distance(p.centroid) > 5 for q, in near)
+                  for p, f in zip(polys, fits)]
             if sum(ok) < 3 or np.mean(ok) < 0.5:
                 continue
-            good = [p for p, k in zip(polys, ok) if k]
-            used += good
+            used += [(p,) for p, k in zip(polys, ok) if k]
             out.append({"polygons": [(p, s) for p, s, k in zip(polys, c["seen"], ok) if k], "flight": c["flight"], "way": w.id})
     return out
 

@@ -74,6 +74,11 @@
                   "red"
                 ]
               },
+              "wear": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
               "seen": {
                 "enum": [
                   "photo",

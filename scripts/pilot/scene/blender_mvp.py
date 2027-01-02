@@ -115,6 +115,14 @@ def plain(name, colour, scale, spread=0.35, rough=0.9):
     return m.done(m.scaled((*colour,), m.noise(scale, 1 - spread, 1 + spread)), rough)
 
 
+def faded(name, colour):
+    """Old road paint: the same colour with the asphalt showing through in patches."""
+    m = Nodes(name)
+    gone = m.math("MULTIPLY", m.noise(9, -0.6, 1.9, 8.0), 0.55)
+    gone.node.use_clamp = True
+    return m.done(m.mix(gone, (*colour, 1), (0.10, 0.10, 0.105, 1)), 0.8)
+
+
 def pavers(name):
     """Grey slabs of 30 x 60 cm with dark joints, as the walk video shows; laid along the map axes."""
     m = Nodes(name)
@@ -375,6 +383,7 @@ def materials(folder):
         "deck": plain("deck_concrete", (0.36, 0.36, 0.34), 0.3, 0.2), "deck_road": plain("deck_asphalt", (0.085, 0.085, 0.088), 0.6),
         "wire": Nodes("wire").done((0.02, 0.02, 0.02, 1), 0.6),
         "leaves": leaves("leaves", 0), "hedge": leaves("hedge", 0.2), "bark": plain("bark", (0.10, 0.075, 0.05), 3.0, 0.3),
+        "white_old": faded("paint_white_old", (0.66, 0.66, 0.64)), "yellow_old": faded("paint_yellow_old", (0.62, 0.42, 0.07)),
         "kerb": plain("kerb", (0.42, 0.42, 0.40), 1.0, 0.2), "white": plain("paint_white", (0.72, 0.72, 0.70), 2.0, 0.2, 0.7),
         "yellow": plain("paint_yellow", (0.68, 0.46, 0.06), 2.0, 0.2, 0.7), "red": plain("paint_red", (0.42, 0.035, 0.03), 2.0, 0.2, 0.7),
         "pole": striped_pole(), "mast": plain("signal_mast", (0.45, 0.46, 0.46), 1.0, 0.15, 0.45), "housing": plain("signal_housing", (0.012, 0.016, 0.014), 1.0, 0.1, 0.5), "band": warning_band(), "lamp_case": plain("lamp_case", (0.30, 0.31, 0.32), 1.0, 0.1, 0.4),
@@ -476,7 +485,7 @@ def build(folder):
     base, near, far, poles = (collection(n) for n in ("ground", "buildings", "backdrop", "poles"))
     for name, mat, smooth in (("ground", "ground", True), ("walkway", "pavers", True), ("strip", "strip", True), ("road", "road", True), ("kerb", "kerb", False), ("green", "green", True),
                               ("water", "water", True), ("bed", "bed", True), ("bedside", "bedside", False),
-                              ("paint_white", "white", True), ("paint_yellow", "yellow", True), ("paint_red", "red", True),
+                              ("paint_white", "white", True), ("paint_white_old", "white_old", True), ("paint_yellow", "yellow", True), ("paint_yellow_old", "yellow_old", True), ("paint_red", "red", True),
                               ("paint_white_yard", "white", True), ("paint_yellow_yard", "yellow", True), ("paint_red_yard", "red", True)):
         ob = mesh_object(name, arr[f"{name}_v"], arr[f"{name}_f"], mats[mat], base, smooth)
         ob["class"] = name
@@ -563,7 +572,7 @@ def main():
     s.render.image_settings.file_format = "PNG"
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.view_settings.exposure = 0.7
+    s.view_settings.exposure = 0.5
     cams = {shot["name"]: (camera(shot, data["fps"]), len(shot["keys"])) for shot in data["shots"]}
     first = next(iter(cams.values()))
     s.camera, s.frame_end = first

@@ -152,11 +152,15 @@ def bar_layout(img, d, off, period, inside):
 
 def _band(line, left, right):
     """Polygon between two offsets of a line (left positive)."""
-    a, b = line.offset_curve(left) if left else line, line.offset_curve(right) if right else line
-    if a.is_empty or b.is_empty or a.geom_type != "LineString" or b.geom_type != "LineString":
-        return Polygon()
-    p = Polygon([*a.coords, *reversed(b.coords)])
-    return p if p.is_valid else p.buffer(0)
+    mid, half = (left + right) / 2, abs(left - right) / 2
+    for tidy in (0, 0.01, 0.05):   # offset_curve gives nothing for some lines with points very close together
+        base = line.simplify(tidy) if tidy else line
+        path = base.offset_curve(mid) if abs(mid) > 1e-9 else base
+        if path.geom_type == "LineString" and not path.is_empty:
+            g = path.buffer(half, cap_style="flat", join_style="mitre", mitre_limit=2)
+            if g.geom_type == "Polygon" and not g.is_empty:
+                return g
+    return Polygon()
 
 
 def _pieces(line, dash, gap):
@@ -252,18 +256,6 @@ def draw_stop_line(middle, direction, left, right, table=None):
     ux, uy = direction
     return Polygon([(middle[0] + s * ux * w / 2 - o * uy, middle[1] + s * uy * w / 2 + o * ux)
                     for s, o in ((-1, right), (1, right), (1, left), (-1, left))])
-
-
-def draw_arrow(kind, tip, direction, table=None):
-    """Straight arrow of article 188, tip first. Only `straight` is drawn; the curved ones need the figure's arcs."""
-    if kind != "straight":
-        raise ValueError("only the straight arrow is implemented")
-    a = {k: v["value"] for k, v in (table or standards.load("road_markings"))["arrows"]["straight"].items()}
-    half, shaft, notch = a["width"] / 2, a["shaft_width"] / 2, 0.10
-    pts = [(0, 0), (-a["head_length"], half), (-a["head_length"] + notch, shaft), (-a["length"], shaft),
-           (-a["length"], -shaft), (-a["head_length"] + notch, -shaft), (-a["head_length"], -half)]
-    ux, uy = direction
-    return Polygon([(tip[0] + x * ux - y * uy, tip[1] + x * uy + y * ux) for x, y in pts])
 
 
 def allowed(polygons, road, blocked=()):
