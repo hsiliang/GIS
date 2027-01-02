@@ -134,3 +134,14 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - **人行道（`vector/pavement.py`）：** 只有讀過路緣的街道有；地磚尺寸、植栽大小是假設。
 - **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、多數牆色、水塔與樹形都是示意，不是真實外觀。
 - **還沒有：** 標誌、行人號誌、逐棟核對的窗戶與店面。正式範圍外的建物只是背景。
+
+## 瀏覽器瀏覽（`viewer/`）
+把匯出的場景轉成可在本機瀏覽器走動、飛行的版本。輸出含真實店名與位置，只放在 `data/local/`，不得提交。
+
+```
+.venv/bin/python scripts/pilot/viewer/build.py --scene data/local/p1/scenes/v7 --out data/local/p1/viewer
+open scripts/open_viewer.command
+```
+- 場景重新匯出後要重跑 `build.py`；只改網頁時加 `--page-only`。
+- 材質是 Blender 材質的簡化版，光影與影片不同；形狀、位置、招牌相同。
+- 走路時建物主體會擋人，柱子、桿件、植栽不會；高架橋面只能飛行觀看。

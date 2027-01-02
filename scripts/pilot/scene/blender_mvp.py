@@ -593,4 +593,5 @@ def main():
             part.replace(file)  # a frame that exists is complete
 
 
-main()
+if __name__ == "__main__":
+    main()

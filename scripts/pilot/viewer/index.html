@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>街區瀏覽</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#b9c6d2;font:14px/1.5 -apple-system,"PingFang TC",sans-serif;color:#fff}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.box{position:fixed;background:rgba(20,26,32,.78);border-radius:8px;padding:8px 10px}
+#bar{left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100vw - 300px)}
+button{font:inherit;color:#fff;background:#3a4652;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{background:#4d5c6a}button[aria-pressed=true]{background:#2f7fd0}
+#help{left:12px;bottom:12px;max-width:430px}#help p{margin:0}
+#map{right:12px;top:12px;padding:6px}#map canvas{display:block;width:240px;cursor:crosshair}
+#load{inset:0;display:grid;place-items:center;border-radius:0;font-size:18px}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head><body>
+<canvas id="view"></canvas>
+<div id="bar" class="box"><button id="walk">走路</button><button id="fly">飛行</button><span style="width:6px"></span>
+<button data-view="shops">店面街</button><button data-view="avenue">大路</button><button data-view="street">巷道</button><button data-view="orbit">俯瞰</button><button id="copy">複製位置</button></div>
+<div id="map" class="box"><canvas></canvas></div>
+<div id="help" class="box"><p>拖曳滑鼠：轉頭　W A S D 或方向鍵：移動　Shift：加速</p><p>飛行時 E 上升、Q 下降、滾輪前後推進</p><p>點右上角地圖：跳到那裡　H：隱藏介面</p></div>
+<div id="load" class="box">載入中…</div>
+<script type="module">
+import * as T from 'three';
+const $ = s => document.querySelector(s), fail = e => { $('#load').style.display = 'grid'; $('#load').textContent = '無法載入：' + (e.message || e); };
+addEventListener('unhandledrejection', e => fail(e.reason)); addEventListener('error', e => fail(e));
+const get = async (f, as) => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw Error(f + ' ' + r.status); return r[as](); };
+const [web, bin, gb, wb] = await Promise.all([get('web.json', 'json'), get('scene.bin', 'arrayBuffer'), get('ground.bin', 'arrayBuffer'), get('walls.bin', 'arrayBuffer')]);
+const ground = new Float32Array(gb), walls = new Uint8Array(wb), G = web.ground, W = web.walls;
+
+const gl = new T.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
+gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.2; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, 1, .1, 4000); cam.up.set(0, 0, 1);
+scene.background = new T.Color('#b4c7da'); scene.fog = new T.Fog('#b4c7da', 350, 1700);
+scene.add(new T.HemisphereLight('#dbe8f6', '#a39a8c', 2.3));
+const sun = new T.DirectionalLight('#fff0d8', 3.2), toSun = new T.Vector3(Math.sin(2.1817) * .669, Math.cos(2.1817) * .669, .743);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 700 }); sun.shadow.bias = -.0002;
+scene.add(sun, sun.target);
+
+// small drawn patterns; white leaves the colour of the corner as it is
+function draw(w, h, f, clamp) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); f(g, w, h);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (!clamp) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+const pattern = {
+  slab: () => draw(4, 128, g => { g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 4, 4); }),
+  tile: () => draw(64, 64, g => { g.strokeStyle = '#a5a5a5'; g.lineWidth = 3; g.strokeRect(0, 0, 64, 64); }),
+  bond: () => draw(128, 128, g => { g.fillStyle = '#9c9c9c'; g.fillRect(0, 0, 128, 3); g.fillRect(0, 64, 128, 3); g.fillRect(0, 0, 3, 64); g.fillRect(64, 64, 3, 64); }),
+  ribs: () => draw(64, 4, g => { const a = g.createLinearGradient(0, 0, 64, 0); a.addColorStop(0, '#bbb'); a.addColorStop(.5, '#fff'); a.addColorStop(1, '#bbb'); g.fillStyle = a; g.fillRect(0, 0, 64, 4); }),
+  windows: () => draw(128, 128, g => { g.fillStyle = '#8d9090'; g.fillRect(18, 22, 92, 72); g.fillStyle = '#39434a'; g.fillRect(21, 26, 42, 64); g.fillRect(65, 26, 42, 64); g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, 128, 4); }),
+  cage: () => draw(64, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillRect(0, 0, 9, h); g.fillRect(0, 0, w, 7); }),
+  fan: () => draw(128, 96, g => { g.fillStyle = '#333'; g.beginPath(); g.arc(49, 48, 38, 0, 7); g.fill(); g.strokeStyle = '#999'; g.lineWidth = 2; for (const r of [8, 15, 22, 29, 36]) { g.beginPath(); g.arc(49, 48, r, 0, 7); g.stroke(); } }, true),
+  stripes: () => draw(64, 4, g => { g.fillStyle = '#222'; g.fillRect(0, 0, 32, 4); g.fillStyle = '#e8bb28'; g.fillRect(32, 0, 32, 4); }),
+  pole: () => draw(4, 1024, g => { g.fillStyle = '#a5a29d'; g.fillRect(0, 0, 4, 1024); for (let z = .35, k = 0; z < 2; z += .25, k++) { g.fillStyle = k % 2 ? '#222' : '#dcae33'; g.fillRect(0, 1024 * (1 - (z + .25) / 10.3), 4, 26); } }),
+};
+const loader = new T.TextureLoader(), made = {};
+function material(kind) {
+  if (made[kind]) return made[kind];
+  const [k, file] = kind.replace('small ', '').split(':'), o = { vertexColors: true, side: T.DoubleSide, flatShading: true, roughness: .85 };
+  if (file) { o.map = loader.load(file, () => { dirty = true; }); o.map.colorSpace = T.SRGBColorSpace; o.map.anisotropy = 8; o.alphaTest = .35; o.roughness = .5; } else if (pattern[k]) o.map = pattern[k]();
+  if (k === 'cage') o.alphaTest = .3;
+  if (k === 'glass') { o.roughness = .12; o.metalness = .2; }
+  if (k === 'clear') { o.transparent = true; o.opacity = .55; }
+  const m = k === 'glow' ? new T.MeshBasicMaterial({ ...(o.map && { map: o.map }), vertexColors: true, side: T.DoubleSide }) : new T.MeshStandardMaterial(o);
+  m.onBeforeCompile = s => { // corner colours are stored as square roots; blotches keep large faces from looking flat
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt=position;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,0.,1.);') /* no normals in the file; without one the shadow lookup fails */;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vAt; float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <color_fragment>', `${file ? 'if(vMapUv.x<-1.){diffuseColor=vec4(.25,.25,.25,1.);}' : ''} diffuseColor.rgb*=vColor.rgb*vColor.rgb; ${file ? '' : 'diffuseColor.rgb*=.86+.16*n3(vAt*.55)+.12*n3(vAt*2.7);'}`);
+  };
+  return made[kind] = m;
+}
+let dirty = true; const small = [];
+for (const t of web.tiles) {
+  const g = new T.BufferGeometry(), n = t.count, o = t.offset;
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(bin, o, n * 3), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(bin, o + n * 12, n * 2), 2));
+  g.setAttribute('color', new T.BufferAttribute(new Uint8Array(bin, o + n * 20, n * 4), 4, true)); g.computeBoundingSphere();
+  const m = new T.Mesh(g, material(t.kind)); m.matrixAutoUpdate = false; m.castShadow = !/^(image|glow|small)/.test(t.kind); m.receiveShadow = true; scene.add(m); if (t.kind.startsWith('small')) small.push(m);
+}
+{ // plants: one lumpy ball per kind, many copies; no ground data far out, so a plain disc
+  const ball = new T.IcosahedronGeometry(1, 3), p = ball.attributes.position, v = new T.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(.93 + .16 * Math.sin(v.x * 5 + 1) * Math.cos(v.y * 4.3) + .1 * Math.sin(v.z * 9 + v.x * 7)); p.setXYZ(i, v.x, v.y, v.z * .85); } ball.computeVertexNormals();
+  const cells = {}; for (const t of web.trees) (cells[Math.floor(t[0] / 200) + ',' + Math.floor(t[1] / 200)] ??= []).push(t);
+  const stem = new T.CylinderGeometry(1, 1, 1, 7).rotateX(Math.PI / 2), leaf = new T.MeshStandardMaterial({ roughness: .95, flatShading: true }), bark = new T.MeshStandardMaterial({ color: '#5c5043' }), q = new T.Quaternion(), m4 = new T.Matrix4(), up = new T.Vector3(0, 0, 1), tone = ['#3c5429', '#485d30', '#354c2c', '#505f34'].map(c => new T.Color(c));
+  for (const list of Object.values(cells)) { const a = new T.InstancedMesh(ball, leaf, list.length), tall = list.filter(t => !(t[4] || t[3] < 1.3)), b = new T.InstancedMesh(stem, bark, Math.max(1, tall.length)); b.count = tall.length;
+    list.forEach(([x, y, z, r, bed], i) => { const low = bed || r < 1.3, h = low ? .45 * r : 1.2 + 1.35 * r; a.setMatrixAt(i, m4.compose(v.set(x, y, z + h), q.setFromAxisAngle(up, i * 2.4), new T.Vector3(r, r, low ? .75 * r : r))); a.setColorAt(i, tone[i % 4]); });
+    tall.forEach(([x, y, z, r], i) => { const h = 1.2 + 1.35 * r, w = .05 + .04 * r; b.setMatrixAt(i, m4.compose(v.set(x, y, z + h / 2 - .2), q.identity(), new T.Vector3(w, w, h + .4))); });
+    a.castShadow = a.receiveShadow = true; scene.add(a, b); }
+  let low = 1e9; for (const z of ground) low = Math.min(low, z); const d = new T.Mesh(new T.CircleGeometry(6000, 64), new T.MeshStandardMaterial({ color: '#8f918f' })); d.position.set(G.x + G.nx / 2, G.y + G.ny / 2, low - 1); scene.add(d);
+}
+
+// where one stands
+const floorAt = (x, y) => { const u = Math.min(Math.max((x - G.x) / G.step, 0), G.nx - 1.001), v = Math.min(Math.max((y - G.y) / G.step, 0), G.ny - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * G.nx + i;
+  return (ground[k] * (1 - a) + ground[k + 1] * a) * (1 - b) + (ground[k + G.nx] * (1 - a) + ground[k + G.nx + 1] * a) * b; };
+// 0 open, 1 closed gap, 2 below an arcade, 255 building
+const what = (x, y) => { const i = Math.round((x - G.x) / W.step), j = Math.round((y - G.y) / W.step); return i < 0 || j < 0 || i >= W.nx || j >= W.ny ? 255 : walls[j * W.nx + i]; }, wall = (x, y) => { const v = what(x, y); return v === 1 || v === 255; };
+const near = (x, y) => wall(x, y) || wall(x + .3, y) || wall(x - .3, y) || wall(x, y + .3) || wall(x, y - .3);
+const EYE = 1.6, me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, mode: 'walk' }, keys = new Set();
+const open = (x, y) => { for (let a = 0; a < 6.28; a += .39) for (const d of [.5, 1, 1.5]) if (what(x + d * Math.cos(a), y + d * Math.sin(a))) return false; return !what(x, y); };
+function free(x, y, ok = (X, Y) => !near(X, Y)) { for (let r = 0; r < 60; r += .5) for (let a = 0; a < 6.28; a += r ? .5 / r : 7) { const X = x + r * Math.cos(a), Y = y + r * Math.sin(a); if (ok(X, Y)) return [X, Y]; } return [x, y]; }
+function mode(m) { me.mode = m; if (m === 'walk') { [me.x, me.y] = free(me.x, me.y); me.z = floorAt(me.x, me.y) + EYE; me.pitch = Math.max(-.6, me.pitch); } for (const b of ['walk', 'fly']) $('#' + b).setAttribute('aria-pressed', b === m); }
+function view(name) { const { at, look } = web.views[name], d = look.map((v, i) => v - at[i]); [me.x, me.y, me.z] = at; me.yaw = Math.atan2(d[1], d[0]); me.pitch = Math.atan2(d[2], Math.hypot(d[0], d[1])); mode(name === 'orbit' ? 'fly' : 'walk'); }
+function fromText(t) { const p = t.split(',').map(Number); if (p.length < 5 || p.some(isNaN)) return false; [me.x, me.y, me.z, me.yaw, me.pitch] = p; mode(p[5] ? 'walk' : 'fly'); return true; }
+const text = () => [me.x, me.y, me.z, me.yaw, me.pitch].map(v => v.toFixed(2)).join(',') + ',' + (me.mode === 'walk' ? 1 : 0);
+
+const map = $('#map canvas'), mg = map.getContext('2d'), shrink = 4; map.width = Math.ceil(W.nx / shrink); map.height = Math.ceil(W.ny / shrink);
+const plan = mg.createImageData(map.width, map.height); for (let j = 0; j < map.height; j++) for (let i = 0; i < map.width; i++) { const b = walls[Math.min(W.ny - 1, j * shrink) * W.nx + Math.min(W.nx - 1, i * shrink)] === 255, k = 4 * ((map.height - 1 - j) * map.width + i); plan.data.set(b ? [92, 106, 120, 255] : [222, 226, 228, 255], k); }
+map.onclick = e => { const r = map.getBoundingClientRect(); me.x = G.x + (e.clientX - r.left) / r.width * W.nx * W.step; me.y = G.y + (1 - (e.clientY - r.top) / r.height) * W.ny * W.step; if (me.mode === 'walk') { [me.x, me.y] = free(me.x, me.y, open); mode('walk'); } else me.z = Math.max(me.z, floorAt(me.x, me.y) + 3); };
+function drawMap() { mg.putImageData(plan, 0, 0); const s = W.step * shrink, x = (me.x - G.x) / s, y = map.height - (me.y - G.y) / s, u = map.width / 240; mg.fillStyle = '#e0352b'; mg.beginPath(); mg.moveTo(x, y); mg.arc(x, y, 22 * u, -me.yaw - .5, -me.yaw + .5); mg.globalAlpha = .45; mg.fill(); mg.globalAlpha = 1; mg.beginPath(); mg.arc(x, y, 4 * u, 0, 7); mg.fill(); }
+
+const cv = $('#view'); let drag = null;
+cv.onpointerdown = e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; };
+cv.onpointermove = e => { if (!drag) return; me.yaw += (e.clientX - drag[0]) * .0035; me.pitch = Math.min(1.5, Math.max(-1.5, me.pitch + (e.clientY - drag[1]) * .0035)); drag = [e.clientX, e.clientY]; };
+cv.onpointerup = cv.onpointercancel = () => { drag = null; cv.style.cursor = 'grab'; };
+cv.addEventListener('wheel', e => { e.preventDefault(); push(-e.deltaY * (me.mode === 'fly' ? .05 : .01), 0, 0); }, { passive: false });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey) return; keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.code === 'KeyH' && !e.repeat) document.querySelectorAll('#bar,#map,#help').forEach(b => b.hidden ? (b.hidden = false, b.style.display = '') : (b.hidden = true, b.style.display = 'none')); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => b.blur()));
+$('#walk').onclick = () => mode('walk'); $('#fly').onclick = () => { mode('fly'); me.z += 2; };
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => view(b.dataset.view));
+$('#copy').onclick = async () => { location.hash = text(); await navigator.clipboard.writeText(text()); $('#copy').textContent = '已複製'; setTimeout(() => $('#copy').textContent = '複製位置', 1200); };
+addEventListener('hashchange', () => fromText(location.hash.slice(1)));
+
+function push(ahead, side, up) { const c = Math.cos(me.yaw), s = Math.sin(me.yaw);
+  if (me.mode === 'fly') { const p = Math.cos(me.pitch); me.x += ahead * c * p + side * s; me.y += ahead * s * p - side * c; me.z = Math.max(floorAt(me.x, me.y) + .5, me.z + ahead * Math.sin(me.pitch) + up); return; }
+  const n = Math.max(1, Math.ceil(Math.hypot(ahead, side) / .15)); // short steps, and sliding along a wall
+  for (let i = 0; i < n; i++) { const x = me.x + (ahead * c + side * s) / n, y = me.y + (ahead * s - side * c) / n; if (!near(x, me.y)) me.x = x; if (!near(me.x, y)) me.y = y; } }
+const on = (...k) => k.some(c => keys.has(c)) ? 1 : 0; let last = performance.now(), lit = [1e9, 0];
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000), fast = on('ShiftLeft', 'ShiftRight'), v = dt * (me.mode === 'walk' ? (fast ? 9 : 3) : (fast ? 60 : 15)); last = now;
+  const a = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), b = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), u = on('KeyE') - on('KeyQ');
+  if (a || b || u) push(a * v, b * v, u * v);
+  if (me.mode === 'walk') me.z += (floorAt(me.x, me.y) + EYE - me.z) * Math.min(1, dt * 10);
+  const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, 1.5); if (cv.width !== Math.floor(w * r) || cv.height !== Math.floor(h * r)) { gl.setPixelRatio(r); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  cam.position.set(me.x, me.y, me.z); cam.lookAt(me.x + Math.cos(me.yaw) * Math.cos(me.pitch), me.y + Math.sin(me.yaw) * Math.cos(me.pitch), me.z + Math.sin(me.pitch)); 
+  for (const m of small) m.visible = m.geometry.boundingSphere.center.distanceTo(cam.position) < 420;
+  const high = Math.max(0, me.z - floorAt(me.x, me.y)), size = high > 40 ? 520 : 130, fx = me.x + Math.cos(me.yaw) * size * .5, fy = me.y + Math.sin(me.yaw) * size * .5; // shadows are drawn around the viewer only
+  if (dirty || size !== lit[2] || Math.hypot(fx - lit[0], fy - lit[1]) > size * .15) { lit = [fx, fy, size]; dirty = false; const f = floorAt(fx, fy), C = sun.shadow.camera; C.left = C.bottom = -size; C.right = C.top = size; C.near = 200; C.far = 1200; C.updateProjectionMatrix(); sun.target.position.set(fx, fy, f); sun.position.copy(sun.target.position).addScaledVector(toSun, 700); sun.target.updateMatrixWorld(); gl.shadowMap.needsUpdate = true; }
+  gl.render(scene, cam); drawMap(); requestAnimationFrame(frame);
+}
+if (!fromText(location.hash.slice(1))) view('shops');
+$('#load').style.display = 'none'; window.ready = { me, gl, view, near, push, mode }; requestAnimationFrame(frame);
+</script></body></html>
