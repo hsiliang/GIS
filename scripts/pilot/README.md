@@ -128,7 +128,8 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 - **高架（`decks.py`）：** 走向取自 OSM，高程由 1/1000 圖印在橋面上的標高點解出，標高點之間是平滑推估；橋墩位置是推估。另查建物是否插進橋面（`buildings_in_viaduct`）。
 - **電線（`wires.py`）：** 同街同側、相距 12 至 55 m 且中間沒有房子的電桿才相連，接法是推論。
 - **立面（`facade.py`、`signs.py`）：** 依牆面朝向分成臨路、後側、貼鄰三種，各自配窗、鐵窗、冷氣、雨遮、鐵捲門、店面與招牌。比例由步行影片 47 棟拉正立面目視統計；有拍到的棟取用影片牆色，其餘由同一組顏色抽選。每一扇窗、每一塊招牌的位置都是推估，招牌只寫通用行業名，不用真實店名。
-- **號誌（`vector/signals.py`）：** 有號誌的路口取自 OSM，桿位依法規推定，燈號是固定的示意狀態。
+- **號誌（`vector/signals.py`）：** 有號誌的路口取自 OSM，桿位依法規推定，燈號是固定的示意狀態。桿與燈箱由 `scene/furniture.py` 產生。
+- **牌面圖形（`scene/sign_figures.py`）：** 把交通部的附圖檔轉成 `data/standards/tw_sign_figures.json`；只有附圖更新時才要重跑：`sign_figures.py AI資料夾 字體.pdf 字寬.pdf`（需要 poppler）。
 - **路燈、標誌、行人號誌、公車站牌（`vector/street_things.py`、`scene/furniture.py`、`plates.py`、`blender_furniture.py`）：** 影片讀到的優先，其餘依 OSM 屬性與法規推定；巷弄哪支電桿有燈是假設。路名只在執行時從資料讀入，牌面圖留在私有資料夾。
 - **人行道（`vector/pavement.py`）：** 只有讀過路緣的街道有；地磚尺寸、植栽大小是假設。
 - **假設值：** 路緣 0.12 m、電桿 10 m、加蓋 2.6 m、樓梯間 2.7 m、女兒牆 1.0 m、騎樓深 3.0 m、橋面厚 1.6 m；窗戶、多數牆色、水塔與樹形都是示意，不是真實外觀。

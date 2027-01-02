@@ -273,62 +273,6 @@ def lamp(name, colour, glow):
     return m.done((*(0.5 * c for c in colour), 1), 0.3)
 
 
-def tube(bm, a, b, r, slot, sides=10):
-    a, b = Vector(a), Vector(b)
-    turn = (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
-    before = set(bm.faces)
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=r, radius2=r * 0.85, depth=(b - a).length, matrix=Matrix.Translation((a + b) / 2) @ turn)
-    for f in set(bm.faces) - before:
-        f.material_index, f.smooth = slot, len(f.verts) == 4
-
-
-def add_signals(signals, mats, where):
-    """Posts, mast arms and signal heads; one traffic stream has green, the crossing one red."""
-    names = ["mast", "housing", "lamp_red", "lamp_yellow", "lamp_green", "lamp_dark"]
-    for k, s in enumerate(signals):
-        bm = bmesh.new()
-        (x, y), z = s["at"], s["z"]
-        top = s["heads"][0]["bottom"] + (0.55 if s["arm"] else 1.25)
-        tube(bm, (x, y, z - 0.1), (x, y, z + top + 0.2), 0.10, 0)
-        if s["arm"]:
-            tube(bm, (x, y, z + top), (*s["arm"], z + top + 0.25), 0.06, 0)
-        for h in s["heads"]:
-            (hx, hy), (tx, ty) = h["at"], h["towards"]
-            flat = h["code"].endswith("h")
-            if s["arm"]:  # hanger from the arm into the housing
-                tube(bm, (hx + tx * 0.1, hy + ty * 0.1, z + h["bottom"] + 0.3), (hx, hy, z + top + 0.22), 0.035, 0)
-            size = (0.24, 1.12, 0.38) if flat else (0.24, 0.38, 1.12)
-            mid = Vector((hx + tx * 0.16, hy + ty * 0.16, z + h["bottom"] + size[2] / 2))
-            turn = Matrix.Rotation(math.atan2(ty, tx), 4, "Z")
-            before = set(bm.faces)
-            bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(mid) @ turn @ Matrix.Diagonal((*size, 1)))
-            for f in set(bm.faces) - before:
-                f.material_index = 1
-            lit = 2 if s["group"] == 0 else 4
-            for i, slot in enumerate((2, 3, 4)):  # red, yellow, green; from the left as seen, or from the top
-                o = (i - 1) * 0.36
-                at = Vector((0.125, o, 0)) if flat else Vector((0.125, 0, -o))
-                before = set(bm.faces)
-                face = Matrix.Translation(mid) @ turn @ Matrix.Translation(at) @ Matrix.Rotation(math.pi / 2, 4, "Y")
-                bmesh.ops.create_circle(bm, cap_ends=True, segments=20, radius=0.15, matrix=face)
-                for f in set(bm.faces) - before:
-                    f.material_index = slot if slot == lit else 5 if slot != 3 else 3
-                # tunnel visor over the lens
-                ring = [face @ Vector((0.16 * math.cos(a), 0.16 * math.sin(a), 0)) for a in (math.pi / 2 + t * math.pi * 0.75 + math.pi / 2 for t in (-1, -0.6, -0.2, 0.2, 0.6, 1))]
-                out = turn.to_3x3() @ Vector((0.22, 0, 0))
-                vs = [bm.verts.new(p) for p in ring] + [bm.verts.new(p + out) for p in ring]
-                for j in range(5):
-                    bm.faces.new((vs[j], vs[j + 1], vs[j + 7], vs[j + 6])).material_index = 1
-        me = bpy.data.meshes.new(f"signal_{k}")
-        bm.to_mesh(me)
-        bm.free()
-        for n in names:
-            me.materials.append(mats[n])
-        ob = bpy.data.objects.new(f"signal_{k}", me)
-        ob["class"], ob["place"] = "signal", "rule"
-        where.objects.link(ob)
-
-
 def add_facades(folder, mats, where):
     """One mesh per material for everything on the walls of the area."""
     arr = np.load(folder / "facade.npz")
@@ -559,7 +503,6 @@ def build(folder):
     add_tanks(data["buildings"], mats, near)
     add_facades(folder, mats, near)
     blender_fronts.add(folder, Nodes, near)
-    add_signals(data["signals"], mats, poles)
     blender_furniture.add(data["furniture"], folder / "plates.png", {"mast": mats["mast"], "band": mats["band"], "head": mats["lamp_case"], "green_box": mats["walker_box"]}, poles)
     h, r = data["pole"]["height"], data["pole"]["radius"]
     ring = [(math.cos(a), math.sin(a)) for a in (2 * math.pi * i / 10 for i in range(10))]
@@ -620,7 +563,7 @@ def main():
     s.render.image_settings.file_format = "PNG"
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.view_settings.exposure = 0.0
+    s.view_settings.exposure = 0.7
     cams = {shot["name"]: (camera(shot, data["fps"]), len(shot["keys"])) for shot in data["shots"]}
     first = next(iter(cams.values()))
     s.camera, s.frame_end = first

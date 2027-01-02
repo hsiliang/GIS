@@ -124,10 +124,44 @@ def arcade(polygon, edges, depth=ARCADE_DEPTH):
     return strip, [c for c in columns if polygon.buffer(0.05).contains(c)]
 
 
-def raise_building(ident, outline, base, bottom, height, storeys, structure, areas, roof, rooftop, edges, read=None):
-    """List of volumes and tanks for one building. `roof` is the record of roofs.read or None.
-    read: {"depth", "head", "columns"} of an arcade that was read from a video, instead of the usual one."""
-    read = read or {}
+def stepped(vols, tanks, a, b, n, depth, z):
+    """The same volumes with the strip of `depth` behind the wall a-b cut off at height z: a low shop front with the
+    house standing back behind it. n: outward normal of the wall."""
+    strip = Polygon([(p[0] + n[0] * k, p[1] + n[1] * k) for p, k in ((a, 0.5), (b, 0.5), (b, -depth), (a, -depth))])
+    out = []
+    for v in vols:
+        if v["z1"] <= z + 0.01 or not v["polygon"].intersects(strip):
+            out.append(v)
+            continue
+        out += [{**v, "polygon": p} for p in parts_of(v["polygon"].difference(strip), 0.05)]
+        if v["z0"] < z - 0.01:
+            out += [{**v, "polygon": p, "z1": z} for p in parts_of(v["polygon"].intersection(strip), 0.05)]
+    return out, [t for t in tanks if t[2] <= z or not strip.buffer(TANK_R).contains(shapely.Point(t[:2]))]
+
+
+def hollowed(vols, a, b, n, depth, floor, head, columns=True):
+    """The same volumes with the ground floor behind the wall a-b open to the street, `depth` deep and up to the
+    height `head`: arcade or recessed shop front as a video shows it, whatever the building's size or storeys."""
+    strip = Polygon([(p[0] + n[0] * k, p[1] + n[1] * k) for p, k in ((a, 0.5), (b, 0.5), (b, -depth), (a, -depth))])
+    out, hole, bottom = [], [], floor
+    for v in vols:
+        if v["z0"] >= min(head, v["z1"]) - 0.01 or v["z0"] > floor + 0.5 or not v["polygon"].intersects(strip):
+            out.append(v)
+            continue
+        out += [{**v, "polygon": p} for p in parts_of(v["polygon"].difference(strip), 0.05)]
+        mine = parts_of(v["polygon"].intersection(strip), 0.05)
+        hole, bottom = hole + mine, min(bottom, v["z0"])
+        if v["z1"] > head + 0.05:
+            out += [{**v, "polygon": p, "z0": head, "why": "street", "under": True} for p in mine]
+    out += [volume(p, bottom, floor + 0.15, "walk", "walk", "street") for p in hole]
+    if columns and hole:
+        found = arcade(unary_union([v["polygon"] for v in vols if v["z0"] <= floor + 0.5]), [(a, b, n)], depth)
+        out += [volume(c, bottom, head, "column", "column", "street") for c in (found[1] if found else [])]
+    return out
+
+
+def raise_building(ident, outline, base, bottom, height, storeys, structure, areas, roof, rooftop, edges):
+    """List of volumes and tanks for one building. `roof` is the record of roofs.read or None."""
     top, light = base + height, structure == "metal" or (storeys is None and height < 6)
     plain = (roof or {}).get("colour")
     sheet = (roof or {}).get("sheet")
@@ -140,13 +174,13 @@ def raise_building(ident, outline, base, bottom, height, storeys, structure, are
     out, tanks, free = [], [], None
     for g, z, f in bodies:
         why = "map"
-        opening = arcade(g, edges, read.get("depth", ARCADE_DEPTH)) if edges and f >= 2 and z - base >= 5.5 and main <= 14 else None
+        opening = arcade(g, edges) if edges and f >= 2 and z - base >= 5.5 and main <= 14 else None
         if opening:
-            head = base + (read.get("head") or min(3.9, max(3.0, storey)))
+            head = base + min(3.9, max(3.0, storey))
             out += [volume(p, bottom, head, "wall", "roof", why, plain) for p in parts_of(g.difference(opening[0]), 0.3)]
             out.append(volume(g, head, z, "wall", "roof", "street", plain, under=True))
             out += [volume(p, bottom, base + 0.15, "walk", "walk", "street") for p in parts_of(opening[0], 0.3)]
-            out += [volume(c, bottom, head, "column", "column", "street") for c in (opening[1] if read.get("columns", True) else [])]
+            out += [volume(c, bottom, head, "column", "column", "street") for c in opening[1]]
         else:
             out.append(volume(g, bottom, z, "wall", "roof", why, plain))
         if f == main and z == top and (free is None or g.area > free.area):

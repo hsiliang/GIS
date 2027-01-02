@@ -39,10 +39,11 @@ def same_wall(r, a, b, near=0.5):
 
 def lifted(record, top):
     """Function from ruled heights to heights above the pavement. The record's own scale counts up to the first
-    storey; above it the front is stretched to the height that the model has for the building."""
+    storey; above it the front is stretched to the height that the model has for the building, unless the
+    record corrects that height ("massing")."""
     real = lambda z: front_record.real_height(record, z)  # noqa: E731
     roof = max((real(f["z1"]) for f in record["surface"]), default=top)
-    if roof <= GROUND_FLOOR + 1 or top <= GROUND_FLOOR + 1 or not 0.7 < top / roof < 1.4:
+    if record.get("massing") or roof <= GROUND_FLOOR + 1 or top <= GROUND_FLOOR + 1 or not 0.7 < top / roof < 1.4:
         return real
     k = (top - GROUND_FLOOR) / (roof - GROUND_FLOOR)
     return lambda z: real(z) if real(z) <= GROUND_FLOOR else GROUND_FLOOR + (real(z) - GROUND_FLOOR) * k

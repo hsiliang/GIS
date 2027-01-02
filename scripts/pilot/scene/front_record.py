@@ -6,6 +6,8 @@ Everything becomes flat four-sided faces with a colour, a material and, for sign
 """
 import math
 
+from . import signart
+
 MATERIALS = ("paint", "tile", "brick", "stone", "concrete", "metal", "sheet", "plastic", "wood", "glass", "glass_dark", "glass_frosted", "glass_mirror", "light", "dark", "cloth", "clear_plastic")
 GLASS = {"clear": "glass", "dark": "glass_dark", "frosted": "glass_frosted", "mirror": "glass_mirror"}
 FORMS = ("board", "fin", "panel", "letters")
@@ -327,6 +329,13 @@ def part_tank(s, p):
 PARTS = {k[5:]: v for k, v in list(globals().items()) if k.startswith("part_")}
 
 
+def disc_art(art, wide, high):
+    """Is this the drawing of a round sign: nothing behind a circle that fills it?"""
+    ground, first = art.get("ground"), (art.get("ops") or [{}])[0]
+    clear = not ground or isinstance(ground, str) and len(ground) == 9 and ground.endswith("00")
+    return clear and abs(wide - high) < 0.1 * high and first.get("op") == "ellipse" and min(first.get("w", 0), first.get("h", 0)) > 85 * min(wide, high)
+
+
 def add_sign(s, g, name):
     """Body, drawn faces and brackets of one sign. Forms: board (flat on the wall), fin (stands out, both sides drawn),
     panel (thin sheet or film), letters (drawn on nothing: the art's ground is left open)."""
@@ -334,7 +343,10 @@ def add_sign(s, g, name):
     w = g.get("w", 0.0)
     if form == "fin":
         u, t, a, b = float(g["u"]), g.get("thick", 0.25) / 2, w + g.get("out0", 0.15), w + float(g["out1"])
-        s.box("plastic", side, u - t, u + t, z0, z1, a, b, back=True)
+        if disc_art(g["art"], b - a, z1 - z0):
+            s.rod(side, (u - t, (z0 + z1) / 2, (a + b) / 2), (u + t, (z0 + z1) / 2, (a + b) / 2), min(b - a, z1 - z0) / 2 * 0.985, "plastic", 28)
+        elif t > 0.01:
+            s.box("plastic", side, u - t, u + t, z0, z1, a, b, back=True)
         # left face is read from the left: outer edge on its left
         s.arts.append((name, [(u - t - 0.004, z0, a), (u - t - 0.004, z0, b), (u - t - 0.004, z1, b), (u - t - 0.004, z1, a)], g.get("lit", False)))
         s.arts.append((name, [(u + t + 0.004, z0, b), (u + t + 0.004, z0, a), (u + t + 0.004, z1, a), (u + t + 0.004, z1, b)], g.get("lit", False)))
@@ -357,13 +369,45 @@ def real_height(record, z):
     return (z - f.get("ground", 0.0)) * f.get("scale", 1.0)
 
 
+def step(record):
+    """(ruled height, distance): from that height up the wall stands back from the street by that distance."""
+    m, f = record.get("massing", {}), record.get("fit", {})
+    if not m.get("set_back"):
+        return math.inf, 0.0
+    return m["street_top"] / f.get("scale", 1.0) + f.get("ground", 0.0), float(m["set_back"])
+
+
+def split(f, cut, back):
+    """A piece of wall face as one piece, or as the lower one and the one that stands back."""
+    if f["z1"] <= cut + 0.05:
+        return [f]
+    upper = {**f, "z0": max(f["z0"], cut), "w": f.get("w", 0.0) - back}
+    return [{**f, "z1": cut}, upper] if f["z0"] < cut - 0.05 else [upper]
+
+
+def recess(record, top):
+    """(depth, height) of the opening behind the ground floor wall: the arcade, deep enough for every door, window
+    and shutter that stands in it; None if all of the ground floor is flush."""
+    low = [p for p in record.get("parts", []) if p["kind"] in ("door", "window", "shutter") and p["z0"] < 1.5 and p.get("w", 0.0) < -0.05]
+    a = record.get("arcade") or {}
+    depth = max([a.get("depth", 0.0), *(0.05 - p["w"] for p in low)])
+    if depth < 0.1:
+        return None
+    head = a.get("head") or (max(p["z1"] + p.get("box", 0.0) for p in low) + 0.1 if low and not a else None)
+    return depth, min(real_height(record, head) if head else 3.3, top - 0.25)
+
+
 def build(record):
     """(Solid, {art name: (art, width, height)}), in the heights of the ruled captures; see real_height."""
     s, arts = Solid(), {}
-    for k, f in enumerate(record.get("surface", [])):
+    cut, back = step(record)
+    for k, f in ((k, g) for k, f in enumerate(record.get("surface", [])) for g in split(f, cut, back)):
         s.box(f["material"], f["colour"], f["u0"], f["u1"], f["z0"], f["z1"], f.get("w", 0.0) - 0.02, f.get("w", 0.0) + 0.006 + 0.002 * k, f.get("tile") and [*f["tile"], *rgb(f.get("joint", "#8c8a84"))])
     for p in record.get("parts", []):
+        n = len(s.faces)
         PARTS[p["kind"]](s, p)
+        if not p.get("front") and min((q[1] for f in s.faces[n:] for q in f[2]), default=-math.inf) >= cut - 0.1:
+            s.faces[n:] = [(m, c, [(u, z, w - back) for u, z, w in pts], *rest) for m, c, pts, *rest in s.faces[n:]]
     for k, g in enumerate(record.get("signs", [])):
         name = f"{record['building']}:{record.get('wall', 0)}:{k}"
         arts[name] = (g["art"], *add_sign(s, g, name))
@@ -389,6 +433,12 @@ def problems(record, length, height):
                 out.append(f"{tag}: u {p['u0']}..{p['u1']} outside the wall 0..{length:.2f}")
             if "z1" in p and p["z1"] > height + 6:
                 out.append(f"{tag}: z1 {p['z1']} far above the roof {height:.1f}")
+            for o in p["art"].get("ops", []) if isinstance(p.get("art"), dict) else []:
+                if o.get("op") == "text" and o.get("font", "hei") not in signart.FONTS:
+                    out.append(f"{tag}: unknown font {o['font']}")
+    m = record.get("massing", {})
+    if m and (m.get("seen") not in SEEN or not ("top" in m or m.get("set_back", 0) > 0 and m.get("street_top", 0) > 2)):
+        out.append("massing: needs seen, and top or set_back with street_top")
     if not out:
         try:
             build(record)

@@ -17,6 +17,32 @@ def record(**k):
 
 
 class Records(unittest.TestCase):
+    def test_round_sign_has_a_round_body(self):
+        sign = {"form": "fin", "u": 1.0, "z0": 3.0, "z1": 4.0, "out0": 0.2, "out1": 1.2, "thick": 0.2, "seen": "seen", "text": [], "art": {"ops": [{"op": "ellipse", "x": 50, "y": 50, "w": 98, "h": 98, "fill": "#ffffff"}]}}
+        r = {"building": "P1-B00001", "captures": [], "surface": [], "parts": [], "signs": [sign]}
+        body = [f for f in front_record.build(r)[0].faces if f[0] == "plastic"]
+        self.assertEqual(len(body), 28)
+        for f in body:
+            for _, z, w in f[2]:
+                self.assertAlmostEqual((z - 3.5) ** 2 + (w - 0.7) ** 2, 0.4925 ** 2, 4)
+        r["signs"] = [{**sign, "art": {**sign["art"], "ground": "#ffffff"}}]
+        self.assertLess(len([f for f in front_record.build(r)[0].faces if f[0] == "plastic"]), 7)
+        r["signs"] = [{**sign, "art": {"ground": "#ffffff", "ops": [{"op": "text", "t": "A", "font": "no_such"}]}}]
+        self.assertTrue(front_record.problems(r, 4.0, 9.0))
+
+    def test_wall_that_stands_back(self):
+        r = {"building": "P1-B00001", "captures": [], "signs": [], "fit": {"ground": -0.5, "scale": 1.0}, "massing": {"street_top": 4.0, "set_back": 3.0, "seen": "seen"},
+             "surface": [{"material": "paint", "colour": "#ffffff", "u0": 0, "u1": 4, "z0": -0.5, "z1": 9, "seen": "seen"}],
+             "parts": [{**BOX, "kind": "box", "z0": 6.0, "z1": 7.0}, {**BOX, "kind": "box", "z0": 3.6, "z1": 7.0, "front": True}]}
+        self.assertEqual(front_record.problems(r, 4.0, 9.0), [])
+        for _, _, pts, *_ in front_record.build(r)[0].faces:
+            back = {w < -2.5 for _, _, w in pts}
+            self.assertEqual(len(back), 1)
+            if back == {True}:
+                self.assertGreaterEqual(min(z for _, z, _ in pts), 3.5)
+        self.assertEqual(sum(all(w < -2.5 for _, _, w in f[2]) for f in front_record.build(r)[0].faces), 10)
+        self.assertTrue(front_record.problems({**r, "massing": {"set_back": 2.0, "seen": "seen"}}, 4.0, 9.0))
+
     def test_every_part_can_be_built_and_stays_near_its_place(self):
         for kind in front_record.PARTS:
             r = record(parts=[{**BOX, "kind": kind, **MORE.get(kind, {})}])

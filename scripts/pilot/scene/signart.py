@@ -193,12 +193,19 @@ def lettering(size, o, px):
             advance = [m.width + gap * px if ch != " " else high * px * 0.4 for ch, m in parts]
             base = font(name, 100)
             full = Image.new("L", (max(1, round(sum(advance) - gap * px)), round(high * px * 1.6)), 0)
+            em = [base.getlength(ch) for ch in t]
+            even = min(ord(ch) for ch in t) > 0x2E80  # Chinese stands in equal boxes, however wide the ink of each character is
+            lead = [0.0] * len(t)
+            if even:
+                k = full.width / (sum(em) + gap / high * 100 * (len(t) - 1))
+                lead = [base.getbbox(ch)[0] * k for ch in t]
+                advance = [(e + gap / high * 100) * k for e in em]
             at = 0.0
-            for (ch, m), a in zip(parts, advance):
+            for (ch, m), a, d in zip(parts, advance, lead):
                 if ch != " ":
                     b, ref = base.getbbox(ch), base.getbbox("國H")
                     drop = ((b[1] + b[3]) - (ref[1] + ref[3])) / 2 / 100 * high * px
-                    full.paste(255, (round(at), round((full.height - m.height) / 2 + drop)), m)
+                    full.paste(255, (max(0, min(round(at + d), full.width - m.width)), round((full.height - m.height) / 2 + drop)), m)
                 at += a
             line = full
         else:

@@ -30,7 +30,7 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, roofs, signs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, plates, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
 from pilot.common.crs import to_tm2  # noqa: E402
 from pilot.vector import signals as lights, street_things as things  # noqa: E402
@@ -94,7 +94,11 @@ def buildings(ws, ds, ter, mine, road, read):
     near = shapely.STRtree(polys)
     shapely.prepare(road)
     for p, g in shapes:
-        ident, height = p["building_id"], float(p["height"])
+        ident, height, floors, structure = p["building_id"], float(p["height"]), p["floors"], p["structure"]
+        shape = read.get(ident, {}).get("massing", {})
+        if "top" in shape:  # the video shows another height than the map's storeys give
+            height, floors = shape["top"], shape.get("floors")
+            structure = structure if floors else None
         xy = shapely.get_coordinates(g)
         base = float(p["base_z"])
         bottom = min(float(ter.at(xy).min()), base) - SKIRT
@@ -103,21 +107,24 @@ def buildings(ws, ds, ter, mine, road, read):
             around = unary_union([polys[i] for i in near.query(g.buffer(32)) if polys[i] is not g])
             edges = massing.front_edges(g, streets, road, around)
         front = read.get(ident)
-        arcade = (front or {}).get("arcade")
         if front:  # what a video shows counts more than the rule for the street
-            edges = [(front["a"], front["b"], front_mesh.outward(front))] if arcade else []
-            arcade = arcade and {"depth": arcade["depth"], "head": arcade.get("head") and front_record.real_height(front, arcade["head"]), "columns": not any(p["kind"] == "column" for p in front["parts"])}
+            edges = []
         here = [(a.intersection(g), f) for a, f in areas.get(ident, []) if a.intersects(g)]
         roof = roofs.read(photo, g, height)
         leaned = affinity.translate(g, *photo.shift(g.centroid.x, g.centroid.y, height))
         seen += [g, unary_union([g, leaned]).convex_hull if g.area < 400 else leaned]
-        vols, tanks = massing.raise_building(ident, g, base, bottom, height, p["floors"], p["structure"], here, roof,
-                                             changes[ident]["rooftop_storey"], edges, arcade)
+        vols, tanks = massing.raise_building(ident, g, base, bottom, height, floors, structure, here if "top" not in shape else [], roof,
+                                             changes[ident]["rooftop_storey"], edges)
+        if shape.get("set_back"):
+            vols, tanks = massing.stepped(vols, tanks, front["a"], front["b"], front_mesh.outward(front), shape["set_back"], base + shape["street_top"])
+        recess = front and front_record.recess(front, shape.get("street_top", height))
+        if recess:
+            vols = massing.hollowed(vols, front["a"], front["b"], front_mesh.outward(front), recess[0], base, base + recess[1], not any(p["kind"] == "column" for p in front["parts"]))
         source = next((e for e in p["provenance"] if e["attribute"] == "height"), {})
-        n = p["floors"] or max(1, round(height / 3.2))
+        n = floors or max(1, round(height / 3.2))
         out.append({"id": ident, "area": ident in mine, "base": base, "top": base + height, "bottom": bottom,
                     "open_sides": edges, "storey_m": height / n if 2.4 <= height / n <= 6 else height / max(1, round(height / 3.2)),
-                    "height_from": source.get("method"), "height_confidence": source.get("confidence"), "tanks": tanks, "volumes": rounded(vols)})
+                    "height_from": "front_record" if "top" in shape else source.get("method"), "height_confidence": shape["seen"] if "top" in shape else source.get("confidence"), "tanks": tanks, "volumes": rounded(vols)})
         count["sheet seen" if roof and roof["sheet"] else "no sheet seen" if roof else "roof not visible"] += 1
         count["arcade"] += any(v["under"] for v in vols)
         count["roof count only"] += any(v["why"] == "count" for v in vols)
@@ -178,7 +185,7 @@ def fronts(ws, ds, shapes, builds, mine, road, ways, read):
             e["top"] = max((v["z1"] for v in bodies if v["polygon"].contains(inside) and v["z1"] <= b["top"] + 0.01), default=b["top"]) - b["base"]
             e["above"] = e.pop("above_z") - b["base"]
             count[e["kind"]] += 1
-        storeys = p["floors"] or max(1, round((b["top"] - b["base"]) / 3.2))
+        storeys = (None if b["height_from"] == "front_record" else p["floors"]) or max(1, round((b["top"] - b["base"]) / 3.2))
         facade.dress(rows, b["id"], walls, colours.get(b["id"]) or dice.choice(facade.WALLS), b["base"], storeys, b["storey_m"], b["top"] - b["base"])
     return rows, count
 
@@ -224,16 +231,21 @@ def street_furniture(ws, ds, ways, road, solid, poles, masts, ter, file):
         parts.lane_lamp(p["at"], height(p["at"]), p["over"])
         made["lamp on a power pole, rule"] += 1
     stops = [e for e in read_json(ws.raw / "osm/osm.json")["elements"] if e["type"] == "node" and e.get("tags", {}).get("highway") == "bus_stop"]
-    stops = [tuple(np.subtract(to_tm2(e["lon"], e["lat"]), ds.offset)) for e in stops]
-    stops = [p for p in stops if inside.contains(Point(p))]
-    signs_ = [{**s, "seen": "photo"} for s in things.settled(eye["signs"], road, solid)]
+    called = {tuple(map(float, np.subtract(to_tm2(e["lon"], e["lat"]), ds.offset))): "|".join(e["tags"].get(k, "") for k in ("name", "name:en")) for e in stops}
+    stops = [p for p in called if inside.contains(Point(p))]
+    english = {w.tags["name"]: w.tags.get("name:en", "") for w in streets if w.tags.get("name")}
+    signs_ = [{**s, "seen": "photo"} for s in [*things.settled([s for s in eye["signs"] if not s.get("exact")], road, solid), *(s for s in eye["signs"] if s.get("exact"))]]  # exact: stands against a wall where the road layer leaves no verge
     on_post = [s for s in signs_ if not s.get("on")]
     rule = [*things.bus_stops(stops, road, solid, streets), *things.one_way_signs(streets, road, solid), *things.speed_signs(streets, road, solid),
             *things.name_plates(streets, road, solid)]
-    rule = [r for r in rule if r["seen"] == "map" or not zone.contains(Point(r["at"]))]
+    seen_stops = [s["at"] for s in signs_ if s["plates"] == ["bus"]]
+    rule = [r for r in rule if (things.far_from(r["at"], seen_stops, 15) if r["seen"] == "map" else not zone.contains(Point(r["at"])))]
     taken = posts + [p["at"] for p in main] + [s["at"] for s in on_post]
     for s in signs_ + things.apart(rule, taken):
-        parts.sign(s, height(s["at"]))
+        if s["plates"] == ["bus"]:
+            s["plates"] = ["bus:" + called[min(called, key=lambda p: math.dist(p, s["at"]))]]
+        s["plates"] = [plates.name_face(p[5:], english.get(p[5:], "")) if s["seen"] == "rule" and p.startswith("name:") else p for p in s["plates"]]
+        parts.sign(s, height(s["at"]) - (KERB if s.get("exact") else 0))
         for p in s["plates"]:
             made[f"sign {p.split(':')[0]} {s['seen']}"] += 1
     groups = {}
@@ -252,8 +264,8 @@ def street_furniture(ws, ds, ways, road, solid, poles, masts, ter, file):
             parts.walker_light(at, height(at), towards, go=axis != 0, post=not on)
             made["pedestrian signal, rule"] += 1
     for m in masts:
-        parts.band(m["at"], m["z"])
-    feet = [Point(t[:2]) for t in parts.tubes if t[7] == "mast" and t[0] == t[3] and t[1] == t[4]]
+        parts.signal(m)
+    feet = [Point(t[:2]) for t in parts.tubes if t[7] in ("mast", "steel", "stainless") and t[2] < t[5] - 1.5 and t[0] == t[3] and t[1] == t[4]]
     made["posts"], made["posts_on_road"] = len(feet), sum(road.contains(p) for p in feet)
     made["posts_in_buildings"] = sum(solid.contains(p) for p in feet)
     return parts.done(file), dict(made)

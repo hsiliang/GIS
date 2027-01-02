@@ -155,7 +155,8 @@
    "ground": "red",
    "border": "white",
    "symbol": "white",
-   "ref": "K0040014 §58"
+   "ref": "K0040014 §58",
+   "note": "對角 70 cm；圖形 stop"
   },
   {
    "code": "遵2",
@@ -165,7 +166,7 @@
    "border": "red",
    "symbol": "black",
    "ref": "K0040014 §59",
-   "note": "設於距路口 5 m 內"
+   "note": "設於距路口 5 m 內；圖形 give_way"
   },
   {
    "code": "遵7",
@@ -174,7 +175,8 @@
    "ground": "blue",
    "border": null,
    "symbol": "white",
-   "ref": "K0040014 §61"
+   "ref": "K0040014 §61",
+   "note": "圖形 ahead_only"
   },
   {
    "code": "遵8",
@@ -183,7 +185,8 @@
    "ground": "blue",
    "border": null,
    "symbol": "white",
-   "ref": "K0040014 §61"
+   "ref": "K0040014 §61",
+   "note": "圖形 right_only"
   },
   {
    "code": "遵9",
@@ -192,47 +195,78 @@
    "ground": "blue",
    "border": null,
    "symbol": "white",
-   "ref": "K0040014 §61"
+   "ref": "K0040014 §61",
+   "note": "圖形 left_only"
+  },
+  {
+   "code": "遵10",
+   "title": "僅准左右轉",
+   "shape": "circle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §61",
+   "note": "圖形 left_right_only"
   },
   {
    "code": "遵16",
    "title": "單行道（牌面平行）",
    "shape": "rectangle",
-   "ground": null,
+   "ground": "blue",
    "border": null,
-   "symbol": null,
+   "symbol": "white",
    "ref": "K0040014 §63",
-   "note": "顏色與尺寸在附圖，未讀取"
+   "note": "附圖 70 × 35 cm；圖形 one_way"
   },
   {
    "code": "遵17",
    "title": "單行道（牌面垂直）",
    "shape": "rectangle",
-   "ground": null,
+   "ground": "blue",
    "border": null,
-   "symbol": null,
+   "symbol": "white",
    "ref": "K0040014 §63",
-   "note": "顏色與尺寸在附圖，未讀取"
+   "note": "附圖 50 × 50 cm；圖形 one_way_ahead"
+  },
+  {
+   "code": "遵18",
+   "title": "靠右行駛",
+   "shape": "circle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §64",
+   "note": "圖形 keep_right"
   },
   {
    "code": "遵20",
    "title": "機慢車兩段左轉",
-   "shape": "rectangle",
-   "ground": null,
+   "shape": "circle",
+   "ground": "blue",
    "border": null,
-   "symbol": null,
+   "symbol": "white",
    "ref": "K0040014 §65",
-   "note": "形狀、顏色與尺寸在附圖，未讀取"
+   "note": "圖形 two_stage_left"
+  },
+  {
+   "code": "輔1",
+   "title": "車道預告",
+   "shape": "rectangle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §133-1",
+   "note": "附圖 280 × 100 cm；圖形 lanes"
   },
   {
    "code": "禁1",
    "title": "禁止進入",
    "shape": "circle",
-   "ground": null,
+   "ground": "red",
    "border": null,
-   "symbol": null,
+   "symbol": "white",
    "ref": "K0040014 §73",
-   "note": "圖案在附圖，未讀取"
+   "note": "圖形 no_entry"
   },
   {
    "code": "禁2",
@@ -241,17 +275,138 @@
    "ground": "white",
    "border": "red",
    "symbol": "black",
-   "ref": "K0040014 §73"
+   "ref": "K0040014 §73",
+   "note": "圖形 no_car"
+  },
+  {
+   "code": "禁2.2",
+   "title": "禁止大型重型機車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73",
+   "note": "圖形 no_big_motorcycle"
+  },
+  {
+   "code": "禁3",
+   "title": "禁止大型重型機車以外之機車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73",
+   "note": "圖形 no_motorcycle"
+  },
+  {
+   "code": "禁3.1",
+   "title": "禁止大客車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73",
+   "note": "圖形 no_bus"
+  },
+  {
+   "code": "禁4",
+   "title": "禁止大貨車及聯結車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73",
+   "note": "圖形 no_truck"
+  },
+  {
+   "code": "禁5",
+   "title": "禁止聯結車進入",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §73",
+   "note": "圖形 no_trailer"
+  },
+  {
+   "code": "禁17",
+   "title": "禁止右轉",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §74",
+   "note": "圖形 no_right"
+  },
+  {
+   "code": "禁18",
+   "title": "禁止左轉",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §74",
+   "note": "圖形 no_left"
+  },
+  {
+   "code": "禁18附2",
+   "title": "禁止大貨車左轉",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §74",
+   "note": "圖形 no_truck_left"
+  },
+  {
+   "code": "禁22",
+   "title": "禁止迴車",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §75",
+   "note": "圖形 no_u_turn"
   },
   {
    "code": "禁25",
    "title": "禁止停車",
    "shape": "circle",
-   "ground": null,
-   "border": null,
-   "symbol": null,
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
    "ref": "K0040014 §78",
-   "note": "顏色與圖案在附圖，未讀取；應加設附牌"
+   "note": "應加設附牌；圖形 no_parking"
+  },
+  {
+   "code": "禁26",
+   "title": "禁止臨時停車",
+   "shape": "circle",
+   "ground": "blue",
+   "border": "red",
+   "symbol": "red",
+   "ref": "K0040014 §79",
+   "note": "圖形 no_stopping"
+  },
+  {
+   "code": "限1",
+   "title": "車輛總重限制",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §81",
+   "note": "圖形 weight"
+  },
+  {
+   "code": "限3",
+   "title": "車輛高度限制",
+   "shape": "circle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §83",
+   "note": "圖形 height"
   },
   {
    "code": "限5",
@@ -261,7 +416,97 @@
    "border": "red",
    "symbol": "black",
    "ref": "K0040014 §85",
-   "note": "速限為 5 的倍數"
+   "note": "速限為 5 的倍數；圖形 limit"
+  },
+  {
+   "code": "警11",
+   "title": "岔路",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §30",
+   "note": "圖形 crossroads"
+  },
+  {
+   "code": "警23",
+   "title": "注意號誌",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §33",
+   "note": "圖形 signal_ahead"
+  },
+  {
+   "code": "警34",
+   "title": "當心行人",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §41",
+   "note": "圖形 pedestrians"
+  },
+  {
+   "code": "警35",
+   "title": "當心兒童",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §42",
+   "note": "圖形 children"
+  },
+  {
+   "code": "警49",
+   "title": "慢行",
+   "shape": "triangle",
+   "ground": "white",
+   "border": "red",
+   "symbol": "black",
+   "ref": "K0040014 §54",
+   "note": "圖形 slow"
+  },
+  {
+   "code": "指46",
+   "title": "停車處",
+   "shape": "rectangle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §118",
+   "note": "附圖 40 × 60 cm；圖形 parking"
+  },
+  {
+   "code": "指49",
+   "title": "身心障礙者停車位",
+   "shape": "rectangle",
+   "ground": "white",
+   "border": null,
+   "symbol": "blue",
+   "ref": "K0040014 §118-1",
+   "note": "附圖 40 × 60 cm；圖形 parking_disabled"
+  },
+  {
+   "code": "指53.5",
+   "title": "公路汽車客運車站",
+   "shape": "rectangle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §118-4",
+   "note": "附圖 40 × 60 cm；圖形 bus_station"
+  },
+  {
+   "code": "指62",
+   "title": "學校",
+   "shape": "rectangle",
+   "ground": "blue",
+   "border": null,
+   "symbol": "white",
+   "ref": "K0040014 §126",
+   "note": "附圖 40 × 60 cm；圖形 school"
   },
   {
    "code": "警1",
@@ -369,13 +614,13 @@
    "value": 0.06,
    "unit": "m",
    "basis": "assumed",
-   "note": "條文無規定；常見鋼管外徑，待影片核對"
+   "note": "條文無規定；影片中細桿約 6 cm，巷名牌不鏽鋼桿約 10 cm"
   },
   "plate_thickness": {
-   "value": 0.003,
+   "value": 0.0033,
    "unit": "m",
    "basis": "assumed",
-   "note": "條文無規定"
+   "note": "條文無規定；取公路局交通工程手冊的鋁板厚 0.326 cm"
   }
  },
  "order_on_post": [
@@ -384,7 +629,8 @@
   "guide"
  ],
  "unverified": [
-  "圖案本身（向量圖）在附圖中，尚未繪製",
-  "方形標誌尺寸依附圖，尚未讀取"
+  "路名牌、巷名牌的新北市規格查無公開圖說，版面依影片量取",
+  "第 24、28 條的圖形尚未轉入 tw_sign_figures.json",
+  "附圖色碼只有印刷色，牌面顏色依影片日照下的樣子調整"
  ]
 }

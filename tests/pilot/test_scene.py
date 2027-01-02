@@ -54,6 +54,28 @@ class Massing(unittest.TestCase):
     def ground(self, vols):
         return shapely.union_all([v["polygon"] for v in vols if v["z0"] <= 9.51])
 
+    def test_ground_floor_open_as_read(self):
+        x0, y0, x1, _ = self.house.bounds
+        for height, storeys in ((9.0, 3), (4.0, None), (60.0, 18)):
+            vols = massing.raise_building("P1-B00001", self.house, 10.0, 9.5, height, storeys, None, [], None, False, [])[0]
+            out = massing.hollowed(vols, (x0, y0), (x1, y0), (0, -1), 0.6, 10.0, 13.0)
+            inside = shapely.Point((x0 + x1) / 2 + 0.9, y0 + 0.4)
+            at = lambda z, among: [v for v in among if v["z0"] < z < v["z1"] and v["polygon"].contains(inside)]  # noqa: E731
+            self.assertTrue(at(11.5, vols))
+            self.assertFalse(at(11.5, out))
+            self.assertTrue(at(13.5, out) and at(10.1, out))
+            self.assertAlmostEqual(shapely.union_all([v["polygon"] for v in out]).area, self.house.area, 3)
+
+    def test_low_front_before_the_house(self):
+        vols = massing.raise_building("P1-B00001", self.house, 10.0, 9.5, 9.0, 3, "reinforced_concrete", [], None, False, [])[0]
+        x0, y0, x1, _ = self.house.bounds
+        out, tanks = massing.stepped(vols, [[x0 + 1, y0 + 1, 19.0], [x0 + 1, y0 + 6, 19.0]], (x0, y0), (x1, y0), (0, -1), 3.0, 14.0)
+        front = shapely.box(x0, y0, x1, y0 + 2.9)
+        self.assertAlmostEqual(max(v["z1"] for v in out if v["polygon"].intersection(front).area > 0.01), 14.0)
+        self.assertEqual(max(v["z1"] for v in out), max(v["z1"] for v in vols))
+        self.assertAlmostEqual(shapely.union_all([v["polygon"] for v in out]).area, self.house.area, 3)
+        self.assertEqual(len(tanks), 1)
+
     def test_a_low_wing_and_a_stair_house(self):
         v = self.raise_it([(shapely.box(0, 0, 5, 5), 1), (shapely.box(1, 8, 4, 11), 5), (shapely.box(0, 5, 5, 15).difference(shapely.box(1, 8, 4, 11)), 4)])
         self.assertAlmostEqual(self.ground(v).symmetric_difference(self.house).area, 0, places=3)

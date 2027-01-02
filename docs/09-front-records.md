@@ -21,6 +21,11 @@
 ### surface（牆面，後面的蓋在前面上）
 `u0,u1,z0,z1, material, colour "#rrggbb", tile [寬, 高], joint 縫色`。材質：paint, tile, brick, stone, concrete, metal, sheet（浪板）, plastic, wood, glass, cloth, dark。二丁掛磁磚約 `[0.227, 0.06]`，方磚 `[0.1, 0.1]` 等。
 
+### massing（選填，影片看到的量體與圖資不符時）
+單位是真實公尺（離人行道）。`{"top": 5.7, "floors": 1, "seen": ...}` 改整棟高度（女兒牆另加 1 m；不寫 floors 且低於 6 m 當鐵皮屋）；
+`{"street_top": 3.9, "set_back": 3.0, "seen": ...}` 表示臨街只到 3.9 m，以上的牆退後 3 m。高於該處的 surface 和 parts 會一起退後；
+立在前排屋頂上的東西（招牌架、水塔）在該 part 加 `"front": true`。招牌不退後。
+
 ### parts（`kind`）
 | kind | 欄位（`w` 為基準面，預設 0） |
 |---|---|
