@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module">
+// Runs the drawing code of the earlier model and notes every part it puts on a building. Served by q_extract.py.
+const send = (name, body) => fetch('/save/' + name, { method: 'POST', body });
+try {
+  const { Batch, M, makeMaterials, makeGeometries, lateGeo } = await import('./kit.js'), { buildUnit } = await import('./town.js'), { signSheet } = await import('./shops.js');
+  makeMaterials(); makeGeometries(); lateGeo();
+  const r3 = v => Math.round(v * 1000) / 1000;
+  class Notes extends Batch {
+    constructor() { super(90); this.list = []; }
+    put(t, x, n, y, yaw, w, h, d, c) { this.list.push(['put', t, r3(x), r3(n), r3(y), Math.round(yaw * 1e5) / 1e5, r3(w), r3(h), r3(d), c]); }
+    wall(m, a, b, y0, y1, c, u0, off = 0) { this.list.push(['wall', m, r3(a[0]), r3(a[1]), r3(b[0]), r3(b[1]), r3(y0), r3(y1), c, off]); }
+    tri(m, a, b, c, n, u, v, w, col) { if (/^sign/.test(m)) this.list.push(['tri', m, ...[a, b, c].flatMap(p => [r3(p[0]), r3(-p[2]), r3(p[1])]), ...[u, v, w].flat().map(k => Math.round(k * 1e5) / 1e5)]); }
+    poly() {} bar() {} ribbon() {}
+  }
+  const rings = await Promise.all([1, 2, 3].map(k => fetch(`data/ring${k}.json`).then(r => r.json()))), all = new Map(), out = [], bad = {};
+  for (const d of rings) for (const u of d.units) all.set(u.i, u);
+  for (const d of rings) { signSheet(d.units, d.R); for (const u of d.units) { const B = new Notes(); try { buildUnit(B, u, all); } catch (e) { bad[e.message] = (bad[e.message] || 0) + 1; } out.push({ i: u.i, p: u.p, H: u.H, f: u.f, a: u.a ? 1 : 0, shop: u.sf ? { edges: u.sf.fe, depth: u.sf.D || 3, back: u.sf.back } : null, d: u.d, parts: B.list }); } }
+  await send('parts.json', JSON.stringify({ units: out, bad }));
+  for (const k of Object.keys(M)) if (/^sign/.test(k)) await send(k + '.png', await new Promise(f => M[k].map.image.toBlob(f)));
+  await send('done', JSON.stringify(bad));
+} catch (e) { await send('done', 'failed: ' + e.stack); }
+</script>

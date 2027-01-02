@@ -1,5 +1,5 @@
 """Fill gaps from the owner's earlier stylised model. It was made at low accuracy, so it is never a source of its own:
-it only replaces a random choice (wall colour), an assumed roof (no stair house) or a default height, never a value
+it only replaces an assumed roof (no stair house) or a default height, never a value
 that a map, a photo or a video gave. Everything taken from it is marked `q_model`.
 """
 import json
@@ -32,15 +32,8 @@ def load(root, link, shapes):
                 share = g.intersection(h).area / g.union(h).area
                 if share >= SAME and share > best.get(ident, (0,))[0]:
                     boxes = [[b[0] + dx, b[1] + dy, *b[2:6]] for b in u.get("bx") or []]
-                    best[ident] = (share, {"floors": u.get("f"), "height": u.get("H"), "colour": colour(u.get("rc")), "boxes": boxes})
+                    best[ident] = (share, {"floors": u.get("f"), "height": u.get("H"), "boxes": boxes})
     return {k: u for k, (_, u) in best.items()}
-
-
-def colour(text):
-    """(r, g, b) of '#rrggbb', else None."""
-    if isinstance(text, str) and len(text) == 7 and text[0] == "#":
-        return tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
-    return None
 
 
 def stair_houses(vols, unit):

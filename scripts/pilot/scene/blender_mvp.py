@@ -435,7 +435,7 @@ def add_building(b, mats, where):
     me.polygons.foreach_set("material_index", slots)
     ob = bpy.data.objects.new(b["id"], me)
     ob.location = (ox, oy, 0)
-    ob["storey_m"], ob["wall_rgb"] = b["storey_m"], b["wall_rgb"]
+    ob["storey_m"], ob["wall_rgb"], ob["skin"] = b["storey_m"], b["wall_rgb"], b.get("skin") or ""
     ob["class"], ob["building_id"], ob["height_from"] = "building", b["id"], b["height_from"] or ""
     ob["height_confidence"], ob["volumes_from"] = b["height_confidence"] or "", ",".join(sorted({v["why"] for v in b["volumes"]}))
     where.objects.link(ob)

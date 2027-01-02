@@ -178,6 +178,13 @@ def dress(rows, ident, walls, wall_rgb, base, storeys, storey, top):
             wall.box("pipe", u, u + 0.09, 0.2 if not e["arcade"] else head + 0.1, e["top"], 0.02, 0.11, dice.choice([(190, 190, 184), (120, 120, 116), style["wall"]]))
 
 
+def bare_storeys(rows, ident, wall, wall_rgb, base, storeys, storey, height):
+    """Windows for the storeys above `height`, for a wall whose lower part is known from elsewhere."""
+    here, first = max(1, min(storeys, round(wall["top"] / storey))), max(1, math.ceil(height / storey - 0.3))
+    if here - first >= 2:
+        upper_storeys(Wall(rows, wall["a"], wall["b"], base), style_of(ident, wall_rgb), random.Random(f"{ident}/up"), here, storey, first, wall["top"], wall["kind"], wall["above"])
+
+
 LOWER = 12.0  # m: row houses keep blank party walls above a lower neighbour, towers have windows there
 
 
@@ -237,14 +244,13 @@ def meshes(rows):
         if not len(t):
             continue
         c = {k: t[:, j] for j, k in enumerate(COLUMNS)}
-        vs, uvs = [], []
+        vs, uvs, kept = [], [], []
         names = ("front",) if name in FLAT else tuple(CORNERS)
         for side in names:
             u, v, w = (np.stack([np.where(p[k], c[a + "1"], c[a + "0"]) for p in CORNERS[side]], 1) for k, a in enumerate("uvw"))
             v = v - c["drop"][:, None] * np.array([p[2] for p in CORNERS[side]])
             x = c["ox"][:, None] + u * c["ux"][:, None] + w * c["uy"][:, None]
             y = c["oy"][:, None] + u * c["uy"][:, None] - w * c["ux"][:, None]
-            vs.append(np.stack([x, y, c["z"][:, None] + v], 2))
             wide = (c["w1"] - c["w0"]) if side in ("left", "right") else c["u1"] - c["u0"]
             high = (c["w1"] - c["w0"]) if side in ("top", "bottom") else c["v1"] - c["v0"]
             s, r = np.array([0, 1, 1, 0.0]), np.array([0, 0, 1, 1.0])
@@ -253,8 +259,11 @@ def meshes(rows):
                 uv = np.stack(np.broadcast_arrays(s[None], r[None]), 2).repeat(len(t), 0) if side in show else np.full((len(t), 4, 2), -1.0)
             else:
                 uv = np.stack([wide[:, None] * s, high[:, None] * r], 2)
-            uvs.append(uv)
-        k = len(names)
+            keep = (np.abs(wide * high) > 1e-6) | (side == "front")  # parts without depth have no sides
+            vs.append(np.stack([x, y, c["z"][:, None] + v], 2)[keep])
+            uvs.append(uv[keep])
+            kept.append(np.flatnonzero(keep))
+        one = np.concatenate(kept)
         out[name] = {"v": np.concatenate(vs).reshape(-1, 3), "uv": np.concatenate(uvs).reshape(-1, 2).astype(np.float32),
-                     "rgb": np.tile(linear(np.stack([c["r"], c["g"], c["b"]], 1)), (k, 1)).astype(np.float32), "cell": np.tile(c["cell"], k).astype(np.int16)}
+                     "rgb": linear(np.stack([c["r"], c["g"], c["b"]], 1))[one].astype(np.float32), "cell": c["cell"][one].astype(np.int16)}
     return out

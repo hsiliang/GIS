@@ -139,9 +139,12 @@ $B -b --factory-startup -P scripts/pilot/scene/blender_mvp.py -- --scene data/lo
 把匯出的場景轉成可在本機瀏覽器走動、飛行的版本。輸出含真實店名與位置，只放在 `data/local/`，不得提交。
 
 ```
-.venv/bin/python scripts/pilot/viewer/build.py --scene data/local/p1/scenes/v7 --out data/local/p1/viewer
+.venv/bin/python scripts/pilot/viewer/build.py --scene data/local/p1/scenes/v8 --out data/local/p1/viewer
 open scripts/open_viewer.command
 ```
 - 場景重新匯出後要重跑 `build.py`；只改網頁時加 `--page-only`。
 - 材質是 Blender 材質的簡化版，光影與影片不同；形狀、位置、招牌相同。
 - 走路時建物主體會擋人，柱子、桿件、植栽不會；高架橋面只能飛行觀看。
+
+## 借用舊模型的立面（`scene/q_extract.py`、`scene/q_fronts.py`）
+`q_extract.py` 執行一次舊模型的繪製程式，記下所有立面零件；`export.py` 再逐面牆搬到位置、方向相符的牆上。精度低，只補示意立面。沒有舊模型時自動略過。

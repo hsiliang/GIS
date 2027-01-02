@@ -13,6 +13,7 @@ lane lines; poles and kerbs have one assumed height each.
 import argparse
 import math
 import random
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
@@ -30,7 +31,7 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, plates, q_model, roofs, signs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, plates, q_fronts, q_model, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
 from pilot.common.crs import to_tm2  # noqa: E402
 from pilot.vector import signals as lights, street_things as things  # noqa: E402
@@ -79,7 +80,7 @@ def arcade_lines(ws, offset):
             and w.tags.get("bridge", "no") == "no" and not w.highway.endswith("_link")]
 
 
-def buildings(ws, ds, ter, mine, road, read, old):
+def buildings(ws, ds, ter, mine, road, read, old, lender):
     """[{"id", "area", "base", "storey_m", "volumes", "tanks"}], counts, the photo, outlines as the photo shows them"""
     shapes = ds.shapes("buildings")
     changes = read_json(ws.work / "layers/refined/extra/changes.json")["buildings"]
@@ -111,6 +112,10 @@ def buildings(ws, ds, ter, mine, road, read, old):
             around = unary_union([polys[i] for i in near.query(g.buffer(32)) if polys[i] is not g])
             edges = massing.front_edges(g, streets, road, around)
         front = read.get(ident)
+        if lender and height >= 5.5:
+            more = [q for q in lender.arcades(g) if not any(math.dist(q[0], e[0]) + math.dist(q[1], e[1]) < 0.1 or math.dist(q[0], e[1]) + math.dist(q[1], e[0]) < 0.1 for e in edges)]
+            count["arcade from the old model"] += bool(more) and not front
+            edges = edges + more
         if front:  # what a video shows counts more than the rule for the street
             edges = []
         here = [(a.intersection(g), f) for a, f in areas.get(ident, []) if a.intersects(g)]
@@ -169,7 +174,7 @@ def seen_walls(ws):
     return out
 
 
-def fronts(ws, ds, shapes, builds, mine, road, ways, read, old):
+def fronts(ws, ds, shapes, builds, mine, road, ways, read, old, lender):
     """Box table of everything on the outer walls of the area's buildings; sets b["wall_rgb"]."""
     main = {g.wkb for g in arcade_lines(ws, ds.offset)}
     kind = {w: "street" for w in ("primary", "secondary", "tertiary")}
@@ -178,7 +183,7 @@ def fronts(ws, ds, shapes, builds, mine, road, ways, read, old):
     colours, rows, count = seen_walls(ws), [], Counter()
     for i, ((p, g), b) in enumerate(zip(shapes, builds)):
         dice = random.Random("wall" + b["id"])
-        chance, lent = dice.choice(facade.WALLS), old.get(b["id"], {}).get("colour")
+        chance, lent = dice.choice(facade.WALLS), old.get(b["id"])
         b["wall_rgb"] = facade.linear(colours.get(b["id"]) or lent or chance).round(4).tolist()
         b["wall_from"] = "video" if b["id"] in colours else "q_model" if lent else "chance"
         if b["id"] not in mine:
@@ -196,9 +201,22 @@ def fronts(ws, ds, shapes, builds, mine, road, ways, read, old):
             inside = Point((e["a"][0] + e["b"][0]) / 2 - u[1] * 0.3, (e["a"][1] + e["b"][1]) / 2 + u[0] * 0.3)
             e["top"] = max((v["z1"] for v in bodies if v["polygon"].contains(inside) and v["z1"] <= b["top"] + 0.01), default=b["top"]) - b["base"]
             e["above"] = e.pop("above_z") - b["base"]
+            if e["arcade"] and not any(v["under"] and v["polygon"].contains(inside) for v in bodies):
+                e["arcade"] = 0.0  # the rule asked for one, but this house is too tall or too small for it
             count[e["kind"]] += 1
         storeys = (None if b["height_from"] == "front_record" else p["floors"]) or max(1, round((b["top"] - b["base"]) / 3.2))
-        facade.dress(rows, b["id"], walls, colours.get(b["id"]) or dice.choice(facade.WALLS), b["base"], storeys, b["storey_m"], b["top"] - b["base"])
+        if lender:
+            rest = []
+            for e in walls:
+                up_to = lender.dress(rows, e, b["base"], b["id"])
+                if up_to is None:
+                    rest.append(e)
+                else:
+                    facade.bare_storeys(rows, b["id"], e, colours.get(b["id"]) or lent or chance, b["base"], storeys, b["storey_m"], up_to)
+            b["walls_from_q_model"], walls = len(walls) - len(rest), rest
+            count["wall from the old model"] += b["walls_from_q_model"]
+            count["building with walls from the old model"] += b["walls_from_q_model"] > 0
+        facade.dress(rows, b["id"], walls, colours.get(b["id"]) or lent or chance, b["base"], storeys, b["storey_m"], b["top"] - b["base"])
     return rows, count
 
 
@@ -407,7 +425,11 @@ def main(argv=None, root=cfgmod.ROOT):
     for k, v in unsound.items():
         print("front record left out:", k, v)
     lent = q_model.load(ws.root, ws.root / "local/old_q_map.json", [(p["building_id"], g) for p, g in shapes])
-    builds, made, photo, seen = buildings(ws, ds, ter, mine, road, read, lent)
+    link = ws.root / "local/old_q_map.json"
+    sides = q_fronts.read(ws.work / "q_model", read_json(link)["shift_to_scene_m"]) if link.exists() else []
+    lender, skins = q_fronts.Lender(sides) if sides else None, q_fronts.skins([(p["building_id"], g) for p, g in shapes], sides) if sides else {}
+    tones = {k: q_fronts.rgb(v) for k, v in q_fronts.skins([(p["building_id"], g) for p, g in shapes], sides, "colour").items()} if sides else {}
+    builds, made, photo, seen = buildings(ws, ds, ter, mine, road, read, lent, lender)
     arrays = {}
     arrays["road_v"], arrays["road_f"] = drape.surface(road, ter)
     ways = osm.load(ws.raw / "osm/osm.json", ds.offset)
@@ -448,9 +470,13 @@ def main(argv=None, root=cfgmod.ROOT):
             k = f"paint_{color}" + ("" if lift == PAINT else "_yard")
             arrays[k + "_v"], arrays[k + "_f"] = v, f
     np.savez_compressed(out / "scene.npz", **arrays)
-    rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways, read, lent)
+    rows, made["walls"] = fronts(ws, ds, shapes, builds, mine, road, ways, read, tones, lender)
     levels = {b["id"]: {"top": b["top"], "ground": float(ter.at([tuple((p + q) / 2 for p, q in zip(read[b["id"]]["a"], read[b["id"]]["b"]))])[0]) + KERB} for b in builds if b["id"] in read}
     table, sheets, made["read_fronts"] = front_mesh.arrays(read, levels)
+    for b in builds:
+        b["skin"] = skins.get(b["id"])
+    for k, file in q_fronts.add_signs(table, sheets, lender.signs, ws.work / "q_model") if lender else []:
+        shutil.copy(file, out / f"signs_{k}.png")
     np.savez_compressed(out / "fronts.npz", **table)
     for k, im in enumerate(sheets):
         im.save(out / f"signs_{k}.png")

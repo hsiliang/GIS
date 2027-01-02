@@ -28,7 +28,7 @@ class QModel(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)
             (t / "link.json").write_text(json.dumps({"folder": ".", "shift_to_scene_m": [100, 50]}))
-            (t / "ring1.json").write_text(json.dumps({"units": [{"p": [[0, 0], [10, 0], [10, 10], [0, 10]], "f": 4, "H": 12, "rc": "#ff8000"}]}))
+            (t / "ring1.json").write_text(json.dumps({"units": [{"p": [[0, 0], [10, 0], [10, 10], [0, 10]], "f": 4, "H": 12}]}))
             got = q_model.load(t, t / "link.json", [("a", box(100, 50, 110, 60)), ("b", box(106, 50, 120, 60))])
-            self.assertEqual((list(got), got["a"]["colour"]), (["a"], (255, 128, 0)))
+            self.assertEqual((list(got), got["a"]["height"]), (["a"], 12))
             self.assertEqual(q_model.load(t, t / "none.json", []), {})

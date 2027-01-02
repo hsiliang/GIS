@@ -64,8 +64,9 @@ def look(ob, me, mat, at, tri, poly):
         rgb = tint if tint is not None else (0.4, 0.4, 0.4)
     if name == "wall_own":
         rgb = tuple(ob["wall_rgb"])
-        uv[..., 1] /= ob["storey_m"]
-        kind = "slab"
+        kind = ob.get("skin") if ob.get("skin") in ("tileV", "mosaic", "brick", "metal") else "slab"
+        if kind == "slab":
+            uv[..., 1] /= ob["storey_m"]
     elif name in ("wall_tile", "wall_plain", "column"):
         rgb = mvp.TILE[zlib.crc32(ob.name.encode()) % len(mvp.TILE)]
         if name == "wall_tile":
