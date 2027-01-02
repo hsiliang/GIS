@@ -31,7 +31,7 @@ from pilot.common import config as cfgmod, osm, tiles  # noqa: E402
 from pilot.common.atomic import read_json, write_json  # noqa: E402
 from pilot.common.dataset import Dataset, require_private  # noqa: E402
 from pilot.ortho_check import flight_of  # noqa: E402
-from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, plates, q_fronts, q_model, roofs, signs, wires  # noqa: E402
+from pilot.scene import decks, drape, facade, front_mesh, front_record, furniture, green, massing, plates, q_fronts, q_model, q_whole, roofs, signs, wires  # noqa: E402
 from pilot.vector import heights  # noqa: E402
 from pilot.common.crs import to_tm2  # noqa: E402
 from pilot.vector import signals as lights, street_things as things  # noqa: E402
@@ -186,7 +186,7 @@ def fronts(ws, ds, shapes, builds, mine, road, ways, read, old, lender):
         chance, lent = dice.choice(facade.WALLS), old.get(b["id"])
         b["wall_rgb"] = facade.linear(colours.get(b["id"]) or lent or chance).round(4).tolist()
         b["wall_from"] = "video" if b["id"] in colours else "q_model" if lent else "chance"
-        if b["id"] not in mine:
+        if b["id"] not in mine or b.get("away"):
             continue
         count["wall colour seen in the video"] += b["id"] in colours
         count["wall colour from the old model"] += b["wall_from"] == "q_model"
@@ -409,6 +409,7 @@ def main(argv=None, root=cfgmod.ROOT):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="data/local/p1/scenes/mvp")
     ap.add_argument("--fps", type=int, default=24)
+    ap.add_argument("--whole", action="store_true", help="for the viewer: leave out the buildings that it draws whole from the earlier model")
     args = ap.parse_args(argv)
     ws = cfgmod.Workspace(cfgmod.load(), root)
     out = require_private(Path(root) / args.out / "scene.json", root).parent
@@ -430,6 +431,16 @@ def main(argv=None, root=cfgmod.ROOT):
     lender, skins = q_fronts.Lender(sides) if sides else None, q_fronts.skins([(p["building_id"], g) for p, g in shapes], sides) if sides else {}
     tones = {k: q_fronts.rgb(v) for k, v in q_fronts.skins([(p["building_id"], g) for p, g in shapes], sides, "colour").items()} if sides else {}
     builds, made, photo, seen = buildings(ws, ds, ter, mine, road, read, lent, lender)
+    whole, lids, cut_out = [], [], []
+    if args.whole and link.exists():
+        old_units = q_whole.units(ws.root / read_json(link)["folder"], read_json(link)["shift_to_scene_m"])
+        away, whole = q_whole.plan(builds, polys, read, old_units, road, lambda x, y: float(ter.at([(x, y)])[0]) + KERB)
+        for b in builds:
+            b["away"] = b["id"] in away
+        lids, cut_out = q_whole.roofs(builds, polys, read, old_units), q_whole.cuts(builds, read)
+        for b in builds:
+            if any(r["id"] == b["id"] for r in lids):
+                q_whole.bare(b)
     arrays = {}
     arrays["road_v"], arrays["road_f"] = drape.surface(road, ter)
     ways = osm.load(ws.raw / "osm/osm.json", ds.offset)
@@ -500,8 +511,9 @@ def main(argv=None, root=cfgmod.ROOT):
         "furniture": parts,
         "signals": masts,
         "wires": hanging,        "fps": args.fps, "pole": {"height": POLE_H, "radius": POLE_R, "assumed": True}, "poles": poles, "trees": trees, "piers": deck["piers"] if deck else [], "buildings": builds,
+        "whole": {"shift": read_json(link)["shift_to_scene_m"], "units": whole, "roofs": lids, "cuts": cut_out} if whole else None,
         "shots": shots(ws, area, cut.shapes("road_links"), polys, ter, args.fps, read), "checks": found, "made": made}, indent=None)
-    print({**found, **made, "wire_spans": len(pairs), "signal_poles": len(masts), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
+    print({"roofs lent": len(lids), "ours that give way": sum(b.get("away", False) for b in builds), "drawn from the old model": len(whole), "of them unknown to our maps": sum(not u["ours"] for u in whole), **found, **made, "wire_spans": len(pairs), "signal_poles": len(masts), "buildings": len(builds), "in_area": len(mine), **{k: len(v) for k, v in arrays.items() if k.endswith("_f")}})
     return 0
 
 

@@ -507,6 +507,7 @@ def build(folder):
             ob.location, ob.scale, ob["class"], ob["assumed"] = (x, y, (z0 + z1) / 2), (1, 1, z1 - z0), "pier", True
             base.objects.link(ob)
     add_trees(data, mats, collection("plants"))
+    data["buildings"] = [b for b in data["buildings"] if not b.get("away")]  # drawn by the viewer from elsewhere
     for b in data["buildings"]:
         add_building(b, mats, near if b["area"] else far)
     add_tanks(data["buildings"], mats, near)

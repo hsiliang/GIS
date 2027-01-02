@@ -148,3 +148,6 @@ open scripts/open_viewer.command
 
 ## 借用舊模型的立面（`scene/q_extract.py`、`scene/q_fronts.py`）
 `q_extract.py` 執行一次舊模型的繪製程式，記下所有立面零件；`export.py` 再逐面牆搬到位置、方向相符的牆上。精度低，只補示意立面。沒有舊模型時自動略過。
+
+### 瀏覽頁的整棟借用（`scene/q_whole.py`）
+`export.py --whole --out data/local/p1/scenes/v9` 會標出讓給舊模型的建物，`viewer/build.py --scene data/local/p1/scenes/v9` 再把舊模型的繪製程式複製到私有資料夾，由瀏覽頁直接執行。沒有舊模型時照舊使用我們自己的建物。`--whole` 的場景不能拿去算影片，因為讓出的建物不在裡面。
