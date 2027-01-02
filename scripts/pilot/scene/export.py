@@ -120,7 +120,7 @@ def buildings(ws, ds, ter, mine, road, read):
             vols, tanks = massing.stepped(vols, tanks, front["a"], front["b"], front_mesh.outward(front), shape["set_back"], base + shape["street_top"])
         recess = front and front_record.recess(front, shape.get("street_top", height))
         if recess:
-            vols = massing.hollowed(vols, front["a"], front["b"], front_mesh.outward(front), recess[0], base, base + recess[1], not any(p["kind"] == "column" for p in front["parts"]))
+            vols = massing.hollowed(vols, front["a"], front["b"], front_mesh.outward(front), recess[0], base, base + recess[1], columns=False)  # the record holds the columns that were seen
         source = next((e for e in p["provenance"] if e["attribute"] == "height"), {})
         n = floors or max(1, round(height / 3.2))
         out.append({"id": ident, "area": ident in mine, "base": base, "top": base + height, "bottom": bottom,
