@@ -26,6 +26,8 @@ class Solid:
     def quad(self, mat, colour, pts, uv=None, tile=None):
         if mat not in MATERIALS:
             raise ValueError(f"material {mat}")
+        if tile and len(tile) == 2:
+            tile = [*tile, 130, 128, 122]  # joints of plain mortar
         if uv is None:
             a, b, d = pts[0], pts[1], pts[3]
             uv = [(0, 0), (math.dist(a, b), 0), (math.dist(a, b), math.dist(a, d)), (0, math.dist(a, d))]

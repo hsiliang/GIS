@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from pilot.scene import blender_names, front_mesh, front_record, signart  # noqa: E402
 
 BOX = {"u0": 1.0, "u1": 2.0, "z0": 1.0, "z1": 2.0, "seen": "seen", "colour": "#808080"}
-MORE = {"pipe": {"points": [[0, 0], [0, 3]]}, "tank": {"w": -2.0}, "case": {"what": "letter", "count": 3}, "steps": {"w1": 0.6, "count": 2}, "awning": {"stripes": "#ffffff", "valance": 0.2}, "ac": {"rack": "#707070", "fans": 2},
+MORE = {"pipe": {"points": [[0, 0], [0, 3]]}, "tank": {"w": -2.0}, "case": {"what": "letter", "count": 3}, "column": {"tile": [0.1, 0.1]}, "steps": {"w1": 0.6, "count": 2}, "awning": {"stripes": "#ffffff", "valance": 0.2}, "ac": {"rack": "#707070", "fans": 2},
         "cage": {"pattern": "diamond", "roof": "#208040"}, "window": {"curtain": "#c0b090", "transoms": [1.6], "sill": True, "hood": 0.3}, "shutter": {"open": 0.4}, "door": {"style": "glass", "leaves": 2}, "railing": {"ends": True, "w": 0.8}}
 
 
@@ -23,8 +23,9 @@ class Records(unittest.TestCase):
             self.assertEqual(front_record.problems(r, 4.0, 9.0), [], kind)
             faces = front_record.build(r)[0].faces[5:]
             self.assertGreater(len(faces), 4, kind)
-            for _, _, pts, uv, _ in faces:
+            for _, _, pts, uv, tile in faces:
                 self.assertEqual((len(pts), len(uv)), (4, 4))
+                self.assertIn(len(tile or range(5)), (5,))
                 for u, z, _w in pts:
                     self.assertTrue(-0.8 < u < 3.2 and -0.6 < z < 4.2, (kind, u, z))
 

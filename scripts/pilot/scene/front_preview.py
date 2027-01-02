@@ -81,7 +81,12 @@ def main(argv=None):
         q = im.height / h
         show.append(im.crop((int(view[0] * k), int((full[3] - view[3]) * q), int(view[1] * k), int((full[3] - view[2]) * q))))
     tall = mine.height
-    show = [im.resize((max(1, int(im.width * tall / im.height)), tall)) for im in show]
+    row = Image.new("RGB", (max(1, sum(f.width + 8 for f in fins)), tall), "white")  # standing-out signs at the scale of the front
+    x = 0
+    for f in fins:
+        row.paste(f, (x, max(0, tall - f.height)), f)
+        x += f.width + 8
+    show = [im if im.height == tall else im.resize((max(1, int(im.width * tall / im.height)), tall)) for im in [mine, *([row] if fins else []), *show[1 + len(fins):]]]
     sheet = Image.new("RGB", (sum(im.width + 8 for im in show), tall), "white")
     x = 0
     for im in show:
